@@ -1934,5 +1934,31 @@ var celular_=null;
 function antesPe(){const c=celular_;if(!c||!c.aberto||c.cam==='jogo')return;cy=c.cam==='tras'?c.az:A.h;ox=0}
 function dirJoy(){const c=celular_;return c&&c.aberto&&c.cam==='selfie'?Math.atan2(-J.x*.45,Math.abs(J.y)+.75):Math.atan2(J.x,J.y)}
 var pts_=document.getElementById('pts');
+;// ===== pontos grandes no meio da tela, com som =====
+{const d=document.createElement('div');d.id='ponto';d.innerHTML='<b></b><span></span><i></i>';document.body.appendChild(d);
+ const e=document.createElement('style');e.textContent=`
+ #ponto{position:fixed;left:0;right:0;top:30%;text-align:center;pointer-events:none;opacity:0;z-index:40;font-family:system-ui,-apple-system,sans-serif}
+ #ponto b{display:block;font-size:64px;line-height:1;font-weight:900;font-style:italic;color:#ffd21f;-webkit-text-stroke:2px #3a1d00;text-shadow:0 4px 0 #b85a00,0 0 22px rgba(255,190,0,.65)}
+ #ponto span{display:block;margin-top:8px;font-size:19px;font-weight:800;color:#fff;text-transform:uppercase;text-shadow:0 2px 6px #000}
+ #ponto i{display:block;margin-top:4px;font-size:17px;font-weight:900;color:#6dffb0;text-shadow:0 2px 6px #000}
+ #ponto.vai{animation:ponto 1.25s ease-out forwards}
+ @keyframes ponto{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.25)}24%{transform:scale(1)}72%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-38px)}}
+ body.foto #ponto{display:none}`;document.head.appendChild(e);
+ const[num,nome,combo]=d.children;let ult=pts,seq=0,quando=0,soma=0;
+ const toca=(n,grande)=>{try{if(localStorage.getItem('pista_som')==='0')return}catch(e){}
+  const r=somRef&&somRef();if(!r||!r.ctx||r.ctx.state!=='running')return;const c=r.ctx,t0=c.currentTime+.01,base=660*Math.pow(2,Math.min(n-1,7)/12*2);
+  const nota=(f,quando_,dur,vol,tipo)=>{const o=c.createOscillator(),g=c.createGain();o.type=tipo;o.frequency.value=f;g.gain.setValueAtTime(0,t0+quando_);g.gain.linearRampToValueAtTime(vol,t0+quando_+.008);g.gain.exponentialRampToValueAtTime(.001,t0+quando_+dur);o.connect(g);g.connect(c.destination);o.start(t0+quando_);o.stop(t0+quando_+dur+.02)};
+  (grande?[1,1.26,1.5,2,2.52]:[1,1.26,1.5,2]).forEach((m,i)=>{nota(base*m,i*.06,.22,.13,'triangle');nota(base*m*2,i*.06,.12,.035,'sine')});
+  nota(base*4,.3,.45,grande?.07:.045,'sine')};
+ const olha=()=>{requestAnimationFrame(olha);const t=performance.now(),m=msg.textContent;
+  if(/^Caiu/.test(m))seq=0;
+  if(pts<=ult){ult=pts;return}
+  const ganho=pts-ult;ult=pts;
+  // ganhos quase juntos contam como um so aviso
+  const junto=t-quando<250;if(!junto){seq=t-quando<3500?seq+1:1;soma=0}quando=t;soma+=ganho;
+  num.textContent='+'+soma;nome.textContent=/\+\d+$|^Giro/.test(m)?m.replace(/!?\s*\+\d+$/,''):'';combo.textContent=seq>1?'combo x'+seq:'';
+  if(!junto){d.classList.remove('vai');void d.offsetWidth;d.classList.add('vai');toca(seq,soma>=200)}};
+ requestAnimationFrame(olha)}
+
 }
 </script></body></html>
