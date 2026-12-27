@@ -436,7 +436,7 @@ function passo(dt){
   if(forca>0&&v<11&&g<.6&&g>-.6)v+=(v<0?9:5)*forca*dt;
   if(forca<0&&v>-4&&g<.6&&g>-.6)v+=(v>0?9:3.5)*forca*dt;
   if(K.b)v-=Math.sign(v)*Math.min(Math.abs(v),9*dt);
-  v-=9.8*g/k*dt;v*=1-.08*dt;
+  v-=9.8*g/k*dt;v*=1-.035*dt;
   const nx=x+fx*v/k*dt,nz=z+fz*v/k*dt,vs=v*g/k;
   const px=nx+fx*.72*Math.sign(v),pz=nz+fz*.72*Math.sign(v);
   const curva=Math.abs(z)<=11&&Math.abs(pz)<=11&&Math.abs(x)<=17.3&&Math.abs(px)>13;
@@ -468,7 +468,7 @@ function passo(dt){
    if(total>2&&Math.abs(along)<total*.25){cair(vx,3,vz,'Caiu! Alinhe a bike');return}
    if(impacto<-13){cair(vx,-impacto*.35,vz,'Caiu! Pancada forte');return}
    const meias=Math.round(Math.abs(giro)/Math.PI),g=(alt(x+Math.sin(h)*.15,z+Math.cos(h)*.15)-alt(x-Math.sin(h)*.15,z-Math.cos(h)*.15))/.3;
-   v=(along-vy*g)/Math.sqrt(1+g*g);vy=v*g/Math.sqrt(1+g*g);auto=0;
+   {const gq=Math.abs(g)>1.5?0:g,p_=(along-vy*gq)/Math.sqrt(1+gq*gq);v=Math.abs(p_)>total*.92?p_:(Math.sign(along)||Math.sign(p_)||1)*total*.92;vy=v*gq/Math.sqrt(1+gq*gq)}auto=0;
    if(meias){pts+=meias*180;aviso('Giro de '+meias*180+'°')}}
  }
  if(Math.abs(z)>23.6&&!ar&&Math.abs(v*Math.cos(h))>9){z=Math.sign(z)*23.6;cair(Math.sin(h)*v*.4,4,-Math.cos(h)*v*.4,'Caiu! Bateu no muro');return}
