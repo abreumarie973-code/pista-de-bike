@@ -1834,6 +1834,49 @@ addEventListener('blur',()=>{for(const c of[...apertadas,...Object.keys(manobra)
 // mouse: roda aproxima e afasta
 R.domElement.addEventListener('wheel',e=>{e.preventDefault();if(foto)fd=Math.max(.3,Math.min(30,fd*(e.deltaY>0?1.1:.9)));else zoom=Math.max(.55,Math.min(2.2,zoom*(e.deltaY>0?1.1:.9)))},{passive:false});
 R.domElement.addEventListener('contextmenu',e=>e.preventDefault())}
+// ===== controle de videogame (Gamepad API, mapa padrao: A=0 B=1 X=2 Y=3 LB=4 RB=5 LT=6 RT=7) =====
+{const el_=id=>document.getElementById(id),cd=document.body;
+const est=document.createElement('style');est.textContent=`body.gp.menu:not(.foto):not(.cel) #teclas{display:block}
+#armario button:focus,body.gp button:focus{outline:3px solid #ffcf33;outline-offset:2px}`;document.head.appendChild(est);
+const AJUDA='Analógico esquerdo: andar · direito: câmera · A/✕: pular · X/□: descer/montar · Y/△: skate<br>Bike: B/○ mortal · RB mesa · LB guidão · RT grau · LT freio<br>Skate: B kickflip · RB heelflip · LB shove-it · RT 360 flip<br>A pé: B deslizar · RB rolar · LB mortal trás · RT mortal frente<br>↑ celular · ↓ roupa · ←→ balcão · R3 câmera · Start menu · Select tela';
+let antes=[],anda=false,segura={},quando=0,ajudaAntes=null,pulando=false;
+const vivo=b=>{if(!b)return false;const s=getComputedStyle(b);return s.display!=='none'&&s.visibility!=='hidden'&&b.getClientRects().length>0};
+const aperta=id=>{const b=el_(id);if(b)b.click()};
+// menus abertos: direcional escolhe, A confirma, B fecha
+function focaveis(){const a=el_('armario');if(a&&vivo(a))return[...a.querySelectorAll('button')].filter(vivo);
+ if(cd.classList.contains('menu'))return[...document.querySelectorAll('button')].filter(b=>vivo(b)&&!b.closest('.pad,#lista'));return null}
+const nomes=()=>cd.classList.contains('ape')?(A.acao==='skate'?{1:'k',5:'h',4:'s',7:'t'}:{1:'es',5:'r',4:'tr',7:'fr'}):null;
+function manobra_(i,desce){
+ if(!desce){if(segura[i]){K[segura[i]]=false;delete segura[i]}return}
+ const p=nomes();
+ if(p){if(p[i])pedidoPe=p[i];return}
+ if(i===7||i===6){const k=i===7?'m':'b';K[k]=true;segura[i]=k}else{const m={1:'f',5:'t',4:'g'}[i];if(m)pedido=m}}
+function botao_(i,desce){
+ const lista_=focaveis();
+ if(lista_&&desce){const at=lista_.indexOf(document.activeElement);
+  if(i>=12&&i<=15){const passo=i===13||i===15?1:-1,b=lista_[at<0?0:(at+passo+lista_.length)%lista_.length];if(b){b.focus();b.scrollIntoView({block:'nearest'})}return}
+  if(i===0&&at>=0){lista_[at].click();return}
+  if(i===1){if(vivo(el_('armario')))aperta('roupa');else cd.classList.remove('menu');return}}
+ if(i===0){if(desce){K.j=true;pulando=true}else if(pulando){K.j=false;pulando=false}return}
+ if(i===1||i===4||i===5||i===6||i===7){manobra_(i,desce);return}
+ if(!desce)return;
+ if(i===2)aperta('desce');else if(i===3)aperta('bSkate');else if(i===11)aperta('cam');else if(i===12)aperta('bCel');else if(i===13)aperta('roupa');
+ else if(i===14||i===15){const b=[...document.querySelectorAll('#venda button')].filter(vivo)[i===14?0:1];if(b)b.click()}
+ else if(i===9){cd.classList.toggle('menu');if(document.activeElement&&document.activeElement.blur)document.activeElement.blur()}else if(i===8)aperta('hudm')||0}
+function solta_tudo(){for(const i in segura){K[segura[i]]=false}segura={};if(pulando){K.j=false;pulando=false}if(anda){J.x=J.y=0;anda=false;el_('pino').style.transform=''}antes=[]}
+const zona=(x,y)=>{const d=Math.hypot(x,y);if(d<.18)return[0,0];const m=Math.min(1,(d-.18)/.77)/d;return[x*m,y*m]};
+function le(t){
+ requestAnimationFrame(le);
+ const dt=Math.min(.05,(t-quando)/1000||0);quando=t;
+ let g=null;try{g=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected&&p.buttons.length>=8)}catch(_){}
+ if(!g){if(cd.classList.contains('gp')){cd.classList.remove('gp');solta_tudo();const tc=el_('teclas');if(tc&&ajudaAntes!==null)tc.innerHTML=ajudaAntes}return}
+ if(!cd.classList.contains('gp')){cd.classList.add('gp');const tc=el_('teclas');if(tc){ajudaAntes=tc.innerHTML;tc.innerHTML=AJUDA}aviso('Controle conectado')}
+ const[x,y]=zona(g.axes[0]||0,g.axes[1]||0);
+ if(x||y||anda){J.x=x;J.y=-y;anda=!!(x||y);el_('pino').style.transform=anda?`translate(${x*40}px,${y*40}px)`:''}
+ const[rx,ry]=zona(g.axes[2]||0,g.axes[3]||0);
+ if(rx||ry){if(foto){fy-=rx*2.4*dt;fp=Math.max(-1.4,Math.min(1.5,fp+ry*1.6*dt))}else{ox-=rx*3*dt;oy=Math.max(-.45,Math.min(.9,oy+ry*1.4*dt))}}
+ g.buttons.forEach((b,i)=>{const v=b.pressed||b.value>.45;if(v!==!!antes[i]){antes[i]=v;botao_(i,v)}})}
+requestAnimationFrame(le)}
 // ===== vida: piscar os olhos, respirar e se mexer parado =====
 var uPisca={value:0};
 function piscar(mat){const antes=mat.onBeforeCompile;mat.onBeforeCompile=(s,r)=>{if(antes)antes.call(mat,s,r);s.uniforms.uPisca=uPisca;
