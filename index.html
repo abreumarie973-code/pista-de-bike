@@ -2242,11 +2242,11 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
     for(const i of move){q.setFromAxisAngle(eixoDir,a*W[i]/255);v.fromArray(P0,i*3).sub(o).applyQuaternion(q).add(o).toArray(pos,i*3);v.fromArray(N0,i*3).applyQuaternion(q).toArray(nor,i*3)}
     g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true;dir.quaternion.setFromAxisAngle(eixoDir,a)}}}
  // ---- estado ----
- let ang=0,subida=0,emp=0,tempoEmp=0,deitado=0,ac=0,pesDe=null;
+ let ang=0,lado=0,subida=0,emp=0,tempoEmp=0,deitado=0,ac=0,pesDe=null;
  const moto=()=>prontas[atual];
  function sai(cai){const m=moto();if(!A.moto||!m)return;A.moto=0;window.__carro=false;desenha(m.pn,null);try{localStorage.setItem('moto_km',km.toFixed(2))}catch(e){}if(A.acao==='skate')A.acao='';SK=voltaSK;som(0,0);
   maoGrip&&(maoGrip.fecha('Left',false),maoGrip.fecha('Right',false));eixoP.position.set(0,.9,0);andarilho.rotation.set(0,A.h,0);
-  m.parada=true;m.deita.rotation.z=0;m.pivo.rotation.x=0;m.fora.position.set(A.x,alt(A.x,A.z),A.z);m.fora.rotation.set(-ang,A.h,0);muda(atual,A.x,A.z,A.h);
+  m.parada=true;m.deita.rotation.z=0;m.pivo.rotation.x=0;m.fora.position.set(A.x,alt(A.x,A.z),A.z);m.fora.rotation.set(-ang,A.h,lado);muda(atual,A.x,A.z,A.h);estaciona(atual);
   // desce pelo lado esquerdo
   const lx=Math.cos(A.h),lz=-Math.sin(A.h);{const q=AJ[atual-1].carro?1.45:.75;A.x=dentroX(A.x+lx*q);A.z=dentroZ(A.z+lz*q)}A.y=alt(A.x,A.z);A.v=0;A.ar=false;A.vy=0;
   if(cai){A.acao='caido';A.t=0;aviso(cai)}emp=0;K.m=K.b=false;rotulo()}
@@ -2261,7 +2261,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   A.y=alt(A.x,A.z);andarilho.position.set(A.x,A.y,A.z);andarilho.rotation.set(0,A.h,0);andarilho.updateMatrixWorld(true);
   // guarda o pe no chao (de pe) pra usar plano na pedaleira
   pesDe={};for(const l of['Left','Right']){const o=andarilho.getObjectByName(l+'Foot');if(o)pesDe[l]=andarilho.getWorldQuaternion(Q()).invert().multiply(o.getWorldQuaternion(Q()))}
-  m.parada=false;m.fora.visible=true;voltaSK=SK;SK=MOTO;A.moto=n;window.__carro=!!AJ[n-1].carro;A.acao='skate';A.t=0;A.v=0;A.vy=0;A.prep=0;A.pouso=A.pulo=null;ang=0;subida=0;emp=0;deitado=0;K.j=false;pedidoPe='';rotulo();aviso(NOMES[n-1]+': joystick pra acelerar, puxe pra frear')}
+  m.parada=false;m.fora.visible=true;voltaSK=SK;SK=MOTO;A.moto=n;window.__carro=!!AJ[n-1].carro;A.acao='skate';A.t=0;A.v=0;A.vy=0;A.prep=0;A.pouso=A.pulo=null;ang=-m.fora.rotation.x;lado=m.fora.rotation.z;subida=0;emp=0;deitado=0;K.j=false;pedidoPe='';rotulo();aviso(NOMES[n-1]+': joystick pra acelerar, puxe pra frear')}
  // ---- motor ----
  let osc=null,ganho=null,filtro=null;
  function som(v,acel){try{const s=somRef&&somRef();if(!s||!s.ctx)return;if(!osc){if(!v&&!acel)return;const c=s.ctx;filtro=c.createBiquadFilter();filtro.type='lowpass';ganho=c.createGain();ganho.gain.value=0;filtro.connect(ganho);ganho.connect(s.som.geral);
@@ -2270,6 +2270,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
    const vm=AJ[atual-1].vmax/4,a=Math.abs(v)/vm,marcha=Math.min(3,Math.floor(a)),giro=a<.05?0:lim(.3+.7*(a-marcha),0,1),f=34+giro*62+acel*14+emp*30;
    for(const[o,m]of osc)o.frequency.setTargetAtTime(f*m,t,.04);filtro.frequency.setTargetAtTime(260+giro*850+acel*500,t,.05);ganho.gain.setTargetAtTime(.035+giro*.035+acel*.045,t,.06)}catch(e){}}
  // ---- fisica ----
+ const BIT=.78;
  function passo(dt){const m=moto(),c=AJ[atual-1];pedidoPe='';
   const vira=Math.abs(J.x)>.12?J.x:0,fx=Math.sin(A.h),fz=Math.cos(A.h);
   if(!A.ar){
@@ -2290,7 +2291,9 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   if(c.carro){for(const l of[-.85,0,.85]){const a1=alt(nx+fx*s*2.25+fz*l,nz+fz*s*2.25-fx*l),a0=alt(nx+fx*s*2.05+fz*l,nz+fz*s*2.05-fx*l);if(a1-A.y>.3&&a1-a0>.22){h1=a1;h0=a0}}}
   if(h1-A.y>.25&&h1-h0>.22){if(Math.abs(A.v)>7&&!c.carro){sai('Bateu! Caiu da moto');return}A.v*=-.2;nx=A.x;nz=A.z}
   if(Math.abs(nx-A.x-fx*A.v*dt)>1e-6||Math.abs(nz-A.z-fz*A.v*dt)>1e-6){if(Math.abs(A.v)>9&&!c.carro){sai('Bateu no muro!');return}A.v*=-.2;nx=A.x;nz=A.z}
-  const antes=A.y;A.x=nx;A.z=nz;const hf=alt(nx+fx*m2,nz+fz*m2),ht=alt(nx-fx*m2,nz-fz*m2),chao=(hf+ht)/2;
+  const antes=A.y;A.x=nx;A.z=nz;// altura do chao embaixo de cada roda (no carro sao 4): a frente, o lado e a altura saem dai
+  const bx=Math.sin(A.h),bz=Math.cos(A.h),roda_=(zz,b)=>alt(nx+bx*zz+bz*b,nz+bz*zz-bx*b),par=zz=>{const c_=roda_(zz,0);if(!c.carro)return[c_,c_];return[BIT,-BIT].map(b=>{const q=roda_(zz,b);return Math.abs(q-c_)>.6?c_:q})},F_=par(m.zf),T_=par(m.zt),hf=(F_[0]+F_[1])/2,ht=(T_[0]+T_[1])/2,chao=ht+(hf-ht)*(-m.zt)/m.eixo;
+  if(c.carro)lado+=((A.ar?0:Math.atan2((F_[0]+T_[0]-F_[1]-T_[1])/2,2*BIT))-lado)*Math.min(1,(A.ar?1.5:14)*dt);else lado=0;
   if(!A.ar){ang+=(Math.atan2(hf-ht,m.eixo)-ang)*Math.min(1,14*dt);
    const voo=antes+subida*dt-4.9*dt*dt;
    if(subida>1.4&&chao<voo-.012){A.ar=true;A.vy=subida}else if(chao<antes-.25){A.ar=true;A.vy=Math.min(0,subida)}else{subida=lim((chao-antes)/dt,-8,8);A.y=chao}}
@@ -2316,7 +2319,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   gira_(a,Q().setFromUnitVectors(K_.sub(H).normalize(),meio.clone().sub(H).normalize()));
   const K2=b.getWorldPosition(V()),P2=c.getWorldPosition(V());gira_(b,Q().setFromUnitVectors(P2.sub(K2).normalize(),ponta.sub(K2).normalize()))}
  const MOTO={passo,sai:()=>sai(),inclina:0,prancha:null,
-  raiz(){const m=moto();m.fora.position.set(A.x,A.y,A.z);m.fora.rotation.set(0,A.h,0);m.deita.rotation.z=deitado;m.pivo.rotation.x=-ang-emp;
+  raiz(){const m=moto();m.fora.position.set(A.x,A.y,A.z);m.fora.rotation.set(-ang,A.h,lado);m.deita.rotation.z=deitado;m.pivo.rotation.x=-emp;
    m.pivo.position.y=Math.sin(Math.max(0,ang))*0;m.fora.updateMatrixWorld(true);
    andarilho.position.setFromMatrixPosition(m.corpo.matrixWorld);m.corpo.getWorldQuaternion(andarilho.quaternion)},
   pose(){const t=AJ[atual-1].tronco+lim(Math.abs(A.v)/40,0,.18)-emp*.25+A.agacha*.3;
