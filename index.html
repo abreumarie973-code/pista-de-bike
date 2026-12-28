@@ -3201,7 +3201,7 @@ const MURAIS=[];
 // ===== online: salas com codigo, jogadores ligados direto entre si =====
 {const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),lim=(v,a,b)=>Math.max(a,Math.min(b,v)),agora=()=>performance.now();
  const SITE='https://abreumarie973-code.github.io/pista-de-bike/',MAXJ=6,HZ=14,FORMAS=['punho','gatilho','hang','vit','tres','rock','joia','cora','cora2','aberta'];
- const GELO={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
+ const GELO={iceServers:[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']},{urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'}]};
  let ws=null,sala='',meuId=-1,dono=false,ligado=false,saindo=false,valendo=true,meuNome='',abates=0,batida=0,volta_=0,morto=0,protege=0,ticket=0;
  const gente=new Map();// id -> outro jogador
  const linhas=new Map();// so no dono: id da conexao -> linha; no convidado: uma linha so
@@ -3232,7 +3232,7 @@ const MURAIS=[];
  el('h2',forma,'Online');el('p',forma,'Crie uma sala e mande o código, ou entre na sala de um amigo. Até '+MAXJ+' pessoas.');
  el('label',forma,'Seu nome').htmlFor='oNome';const iNome=el('input',forma,null,'oNome');iNome.maxLength=14;iNome.autocomplete='off';iNome.value=meuNome;
  const bCria=el('button',forma,'Criar sala');bCria.className='f';el('label',forma,'Código da sala').htmlFor='oCod';const iCod=el('input',forma,null,'oCod');iCod.maxLength=6;iCod.autocomplete='off';iCod.autocapitalize='characters';iCod.spellcheck=false;
- const bEntra=el('button',forma,'Entrar na sala'),erro=el('p',forma,'','oErro');erro.setAttribute('role','status');const bSite=el('button',forma,'Abrir o site do jogo');bSite.style.display='none';bSite.onclick=()=>window.open(SITE,'_blank','noopener');
+ const bEntra=el('button',forma,'Entrar na sala'),erro=el('p',forma,'','oErro');erro.setAttribute('role','status');const bSite=el('button',forma,'Abrir o site do jogo');bSite.style.display='none';bSite.onclick=()=>{const c=iCod.value.toUpperCase().replace(/[^A-Z0-9]/g,'');window.open(SITE+(c.length===6?'?sala='+c:''),'_blank','noopener')};
  el('p',forma,'A conexão é direta entre os aparelhos, então quem está na sala pode descobrir o seu IP. Entre só com quem você conhece.').style.fontSize='15px';
  el('h2',naSala,'Sua sala');const cod=el('div',naSala,'','oCodigo');const bConv=el('button',naSala,'Convidar');bConv.className='f';const lista=el('div',naSala,null,'oLista');lista.style.marginTop='16px';
  const bRegra=el('button',naSala,''),bSair=el('button',naSala,'Sair da sala');const avisoS=el('p',naSala,'');avisoS.style.marginTop='14px';
@@ -3248,13 +3248,41 @@ const MURAIS=[];
  const comeca=()=>{meuNome=limpa(iNome.value)||'Jogador';iNome.value=meuNome;try{localStorage.setItem('pista_nome',meuNome)}catch(e){}erro.textContent='Conectando…';bCria.disabled=bEntra.disabled=true;bSite.style.display='none'};
  bCria.onclick=()=>{comeca();cria()};bEntra.onclick=()=>{const c=iCod.value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==6){erro.textContent='O código tem 6 letras ou números.';return}comeca();entra(c)};iCod.onkeydown=e=>{if(e.key==='Enter')bEntra.click()};
  // ---------- encontro (so apresenta os aparelhos; o jogo nao passa por aqui) ----------
- function encontro(id,token,aoAbrir,aoMsg,aoFechar){let aberto=false,vivo=true,bat=0,s;const abre=()=>{if(!aberto&&vivo){aberto=true;aoAbrir()}};
-  try{s=new WebSocket('wss://0.peerjs.com:443/peerjs?key=peerjs&id='+id+'&token='+token+'&version=1.5.5')}catch(e){setTimeout(()=>aoFechar(false,''),0);return{manda(){},fecha(){}}}
-  const tempo=setTimeout(()=>{if(!aberto){vivo=false;try{s.close()}catch(e){}aoFechar(false,'tempo')}},9000);
-  s.onopen=()=>{bat=setInterval(()=>{if(s.readyState===1)s.send('{"type":"HEARTBEAT"}')},5000);setTimeout(abre,2500)};
-  s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.type==='OPEN'){clearTimeout(tempo);abre()}else if(m.type==='ID-TAKEN'||m.type==='ERROR'||m.type==='INVALID-KEY'){vivo=false;clearTimeout(tempo);try{s.close()}catch(_){}aoFechar(aberto,m.type)}else{abre();aoMsg(m)}};
-  s.onclose=()=>{clearInterval(bat);clearTimeout(tempo);if(vivo){vivo=false;aoFechar(aberto,'')}};
-  return{manda:m=>{if(s.readyState===1)s.send(JSON.stringify(m))},fecha(){vivo=false;clearInterval(bat);clearTimeout(tempo);try{s.close()}catch(e){}}}}
+ // varios caminhos ao mesmo tempo: se um servidor estiver fora do ar ou bloqueado, os outros apresentam os aparelhos.
+ // nos caminhos publicos o conteudo vai trancado com o codigo da sala.
+ let barrado=false;document.addEventListener('securitypolicyviolation',e=>{if(/^connect-src/.test(e.effectiveDirective||e.violatedDirective||''))barrado=true});
+ const TE=new TextEncoder(),TD=new TextDecoder();
+ async function tranca(cod_){const su=crypto.subtle,b=await su.importKey('raw',TE.encode('sograu:'+cod_),'PBKDF2',false,['deriveKey']),k=await su.deriveKey({name:'PBKDF2',salt:TE.encode('sala do so grau'),iterations:60000,hash:'SHA-256'},b,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+  return{topico:async id=>'sograu1/'+[...new Uint8Array(await su.digest('SHA-256',TE.encode(cod_+'|'+id)))].slice(0,14).map(v=>v.toString(16).padStart(2,'0')).join(''),
+   fecha:async m=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await su.encrypt({name:'AES-GCM',iv},k,TE.encode(JSON.stringify(m)))),r=new Uint8Array(12+c.length);r.set(iv);r.set(c,12);return r},
+   abre:async b_=>JSON.parse(TD.decode(await su.decrypt({name:'AES-GCM',iv:b_.slice(0,12)},k,b_.slice(12))))}}
+ // caminho 1: servidor do PeerJS
+ function viaPeer(id,token,cb){let s,bat=0,ok=false;const fim=t=>{clearInterval(bat);cb.fora(t||'')};s=new WebSocket('wss://0.peerjs.com:443/peerjs?key=peerjs&id='+id+'&token='+token+'&version=1.5.5');const abre=()=>{if(!ok){ok=true;cb.pronto()}};
+  s.onopen=()=>{bat=setInterval(()=>{if(s.readyState===1)s.send('{"type":"HEARTBEAT"}')},5000)};
+  s.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}if(m.type==='OPEN')abre();else if(m.type==='ID-TAKEN'||m.type==='ERROR'||m.type==='INVALID-KEY'){try{s.close()}catch(_){}}else{abre();if(m.type==='EXPIRE'||m.type==='LEAVE')cb.expira(m);else cb.msg(m)}};
+  s.onclose=()=>fim();return{manda:m=>{if(s.readyState===1)s.send(JSON.stringify(m))},fecha(){clearInterval(bat);try{s.close()}catch(e){}}}}
+ // caminhos 2 a 4: correios publicos (MQTT)
+ function viaCorreio(url,id,cod_,cb){let s,bat=0,T_=null,resto=new Uint8Array(0);s=new WebSocket(url,'mqtt');s.binaryType='arraybuffer';
+  const txt=t=>{const b=TE.encode(t);return[b.length>>8,b.length&255,...b]},pac=(tipo,corpo_)=>{let n=corpo_.length;const l=[];do{let b=n%128;n=n>>7;if(n)b|=128;l.push(b)}while(n);const r=new Uint8Array(1+l.length+corpo_.length);r[0]=tipo;r.set(l,1);r.set(corpo_,1+l.length);if(s.readyState===1)s.send(r)};
+  s.onopen=async()=>{try{T_=await tranca(cod_);pac(0x10,[...txt('MQTT'),4,2,0,40,...txt('sg'+sorteia(14))])}catch(e){s.close()}};
+  const trata_=async(t,b)=>{if(t===2){if(b[1]!==0){s.close();return}pac(0x82,[0,1,...txt(await T_.topico(id)),0])}else if(t===9){if(b[2]===128){s.close();return}bat=setInterval(()=>pac(0xc0,[]),25000);cb.pronto()}
+   else if(t===3){const n=b[0]*256+b[1];if(b.length>30000)return;try{const m=await T_.abre(b.slice(2+n));if(m&&m.dst===id)cb.msg(m)}catch(e){}}};
+  s.onmessage=e=>{const n=new Uint8Array(e.data),j=new Uint8Array(resto.length+n.length);j.set(resto);j.set(n,resto.length);resto=j;for(;;){if(resto.length<2)return;let q=0,m=1,i=1,b;do{if(i>=resto.length)return;b=resto[i++];q+=(b&127)*m;m*=128}while(b&128&&i<6);if(q>65536){s.close();return}if(resto.length<i+q)return;const t=resto[0]>>4,c=resto.slice(i,i+q);resto=resto.slice(i+q);trata_(t,c)}};
+  s.onclose=()=>{clearInterval(bat);cb.fora('')};
+  return{manda:async m=>{if(!T_)return;try{const t=txt(await T_.topico(m.dst)),c=await T_.fecha(m),r=new Uint8Array(t.length+c.length);r.set(t);r.set(c,t.length);pac(0x30,r)}catch(e){}},fecha(){clearInterval(bat);try{s.close()}catch(e){}}}}
+ const CORREIOS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+ function encontro(id,token,aoAbrir,aoMsg,aoFechar){const cod_=sala;let aberto=false,vivo=true;const vistos=new Set(),enviadas=[],vias=[];
+  const fim=t=>{if(!vivo)return;vivo=false;clearTimeout(tempo);for(const v of vias){clearTimeout(v.r);v.l&&v.l.fecha()}aoFechar(aberto,t)};
+  const morreram=()=>{if(vias.every(v=>v.morta))fim('')};
+  const liga=v=>{if(!vivo)return;const cb={pronto(){if(!vivo)return;v.ok=true;v.morta=false;v.t=0;if(!aberto){aberto=true;clearTimeout(tempo);aoAbrir()}else for(const m of enviadas)v.l.manda(m)},
+    msg(m){if(!vivo||typeof m!=='object'||!m)return;const k=m.k&&m.src+'|'+m.k;if(k){if(vistos.has(k))return;vistos.add(k);if(vistos.size>600)vistos.delete(vistos.values().next().value)}aoMsg(m)},
+    // "sala nao existe" so vale se os outros caminhos tambem ficarem calados
+    expira(m){setTimeout(()=>{if(vivo)aoMsg(m)},vias.some(o=>o!==v&&(o.ok||!o.morta))?11000:0)},
+    fora(){v.ok=false;v.l=null;if(!vivo)return;v.morta=true;if(aberto&&(v.t=(v.t||0)+1)<30)v.r=setTimeout(()=>liga(v),Math.min(20000,2500*v.t));if(!vias.some(o=>o.ok))morreram()}};
+   try{v.l=v.abre(cb)}catch(e){setTimeout(()=>cb.fora(),0)}};
+  vias.push({abre:cb=>viaPeer(id,token,cb)});if(window.crypto&&crypto.subtle)for(const u of CORREIOS)vias.push({abre:cb=>viaCorreio(u,id,cod_,cb)});
+  const tempo=setTimeout(()=>{if(!aberto)fim('tempo')},15000);for(const v of vias)liga(v);
+  return{manda(m){if(!vivo)return;const q=Object.assign({src:id,k:sorteia(8)},JSON.parse(JSON.stringify(m)));enviadas.push(q);if(enviadas.length>90)enviadas.shift();for(const v of vias)if(v.ok&&v.l)v.l.manda(q)},fecha(){vivo=false;clearTimeout(tempo);for(const v of vias){clearTimeout(v.r);v.l&&v.l.fecha()}},estado:()=>vias.map(v=>v.ok?1:0).join('')}}
  // ---------- linha direta entre dois aparelhos ----------
  function novaLinha(falar,aoAbrir,aoTexto,aoEstado,aoCair){const pc=new RTCPeerConnection(GELO),c=pc.createDataChannel('c',{negotiated:true,id:0}),e=pc.createDataChannel('e',{negotiated:true,id:1,ordered:false,maxRetransmits:0});c.binaryType=e.binaryType='arraybuffer';let fila=[],remoto=false,morta=false,aberta=false;
   const l={pc,ultimo:agora(),conta:{},texto(m){if(c.readyState==='open')try{c.send(JSON.stringify(m))}catch(_){}},estado(b){if(e.readyState==='open'&&e.bufferedAmount<16000)try{e.send(b)}catch(_){}},
@@ -3274,7 +3302,7 @@ const MURAIS=[];
     if(!ligado){if(pq==='ID-TAKEN'&&tent<3)return cria(tent+1);semServidor();return}
     // o servidor de encontro caiu: quem ja esta na sala continua; tenta voltar pra novos entrarem
     volta_=setTimeout(()=>{if(meu===ticket&&ligado)liga()},Math.min(15000,2000*++tentativas))})};liga()}
- const semServidor=()=>{dono=false;const c=/claude/i.test(location.hostname)||window.self!==window.top;bSite.style.display=c?'flex':'none';falha(c?'O online só funciona no site do jogo.':'Não consegui conectar agora. Veja a internet e tente de novo.')};
+ const semServidor=()=>{dono=false;const fora=location.hostname!==new URL(SITE).hostname||window.self!==window.top;bSite.style.display=fora?'flex':'none';falha(barrado?'Este site não deixa o jogo se conectar com outros aparelhos. Abra pelo endereço do jogo.':fora?'Não consegui conectar por este site. Tente pelo endereço do jogo.':'Não consegui conectar agora. Veja a internet e tente de novo.')};
  function chama(m){if(typeof m.src!=='string'||!m.src.startsWith('sograu-j'))return;let l=linhas.get(m.src);
   if(m.type==='OFFER'){if(l)l.fecha(),tira(l);if(linhas.size>=12)return;const src=m.src;l=novaLinha((type,payload)=>ws&&ws.manda({type,payload,dst:src}),()=>{},x=>doConvidado(l,x),b=>{if(l.id==null||!passa(l,'e',30))return;new Uint8Array(b)[0]=l.id;for(const o of linhas.values())if(o!==l&&o.id!=null)o.estado(b);chegou(l.id,b)},()=>tira(l));l.src=src;l.id=null;l.nasce=agora();linhas.set(src,l);l.recebe(m)}
   else if(l&&(m.type==='CANDIDATE'||m.type==='ANSWER'))l.recebe(m)}
@@ -3284,7 +3312,7 @@ const MURAIS=[];
   if(l.id==null)return;if(m.t==='ping'){l.texto({t:'pong'});return}if(!['look','tiro','dano','morreu','vaga'].includes(m.t)||!passa(l,m.t,m.t==='look'||m.t==='vaga'?3:16))return;m.de=l.id;
   for(const o of linhas.values())if(o!==l&&o.id!=null&&(m.para==null||m.para===o.id))o.texto(m);trata(m)}
  // ---------- entrar ----------
- function entra(c,tent=0){const meu=++ticket;sala=c;dono=false;const eu='sograu-j'+sorteia(10),dst='sograu-'+c;let feito=false,l=null,resp=false;const fim=t_=>{if(feito||meu!==ticket)return;feito=true;clearTimeout(rel);if(l)l.fecha();if(ws){ws.fecha();ws=null}linhaDono=null;if(tent>0)return religa(c,tent);falha(t_)},rel=setTimeout(()=>fim(resp?'Achei a sala, mas a rede de um de vocês bloqueou a ligação. Troque entre Wi-Fi e dados móveis e tente de novo.':'Não achei essa sala. Confira o código e veja se quem criou está com o jogo aberto.'),30000);
+ function entra(c,tent=0){const meu=++ticket;sala=c;dono=false;const eu='sograu-j'+sorteia(10),dst='sograu-'+c;let feito=false,l=null,resp=false;const fim=t_=>{if(feito||meu!==ticket)return;feito=true;clearTimeout(rel);if(l)l.fecha();if(ws){ws.fecha();ws=null}linhaDono=null;if(tent>0)return religa(c,tent);falha(t_)},rel=setTimeout(()=>fim(resp?'Achei a sala, mas a rede de um de vocês bloqueou a ligação. Troque entre Wi-Fi e dados móveis e tente de novo.':'Não achei essa sala. Confira o código e veja se quem criou está com o jogo aberto.'),45000);
   ws=encontro(eu,sorteia(12),()=>{if(meu!==ticket)return;l=novaLinha((type,payload)=>ws&&ws.manda({type,payload,dst}),()=>l.texto({t:'oi',nome:meuNome,look:roupaDe()}),m=>{
     if(m.t==='cheia'){fim('Essa sala já está cheia.');return}
     if(m.t==='bem'&&!feito){feito=true;clearTimeout(rel);linhaDono=l;meuId=m.id|0;valendo=!!m.valendo;entrou();if(Array.isArray(m.vagas))for(const v of m.vagas.slice(0,40))poeVaga(v);if(Array.isArray(m.lista))for(const p of m.lista.slice(0,MAXJ))veio(p);diz('Você entrou na sala '+sala);setTimeout(()=>{if(ws&&!dono){ws.fecha();ws=null}},4000);return}
