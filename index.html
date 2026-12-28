@@ -167,7 +167,7 @@ function desgaste(){const c=document.createElement('canvas');c.width=c.height=20
 const concreto=pintura(1024,pedra('#a9a6a0',true),9,8),relevo=pintura(1024,altura,9,8,false),normalPiso=normalDe(relevo,3.2);
 function piso(x0,x1,z0,z1,nx,cor){
  const g=new T.PlaneGeometry(x1-x0,z1-z0,nx,1);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);
- const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,alt(p.getX(i),p.getZ(i))+.001);
+ const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,(Math.abs(p.getX(i))>25?0:alt(p.getX(i),p.getZ(i)))+.001);
  g.computeVertexNormals();const m=new T.Mesh(g,mat(cor));m.material.map=concreto;m.material.color.setHex(0xd4d0c8);m.material.normalMap=normalPiso;m.material.roughness=.8;m.material.envMapIntensity=.35;m.material.side=T.DoubleSide;m.receiveShadow=true;S.add(m)}
 g_ceu();
 function g_ceu(){const c=document.createElement('canvas');c.width=2048;c.height=1024;const k=c.getContext('2d'),d=k.createLinearGradient(0,0,0,1024);
