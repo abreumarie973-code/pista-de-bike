@@ -1404,6 +1404,89 @@ let somRef=null;
  b.style.cssText='position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 200px);width:auto;height:40px;border-radius:20px;padding:0 14px';
  b.onclick=()=>{ligado=!ligado;nome();try{localStorage.setItem('pista_som',ligado?'1':'0')}catch(e){}if(ligado)acorda();else if(ctx)ctx.suspend()};
  document.getElementById('cam').after(b)}
+// ===== poses para foto e selfie (maos proprias com dedos) =====
+const POSE=(()=>{
+ const V=(x,y,z)=>new T.Vector3(x,y,z);
+ // dedos: polegar, indicador, medio, anelar, minimo (1 = esticado)
+ const LISTA=[['', 'Sem pose'],['hang','🤙 Hang loose'],['vit','✌️ Vitória'],['tres','Três'],['cora','🫰 Coraçãozinho'],['joia','👍 Joinha'],['rock','🤘 Rock'],
+  ['cora2','🫶 Coração',1],['forca','💪 Força',1],['cintura','Mão na cintura',1]];
+ // juntas de cada mao no espaco dela: y = dedos, z = palma, x = lado do polegar
+ function juntas(tipo){
+  const base=[[.022,.02,.006],[.03,.088,0],[.01,.094,0],[-.01,.09,0],[-.029,.08,0]],comp=[[.034,.026],[.034,.023,.02],[.038,.026,.021],[.035,.024,.02],[.028,.02,.018]];
+  const abre={hang:[1,0,0,0,1],vit:[0,1,1,0,0],tres:[0,1,1,1,0],joia:[1,0,0,0,0],rock:[0,1,0,0,1],punho:[0,0,0,0,0],cora:[0,0,0,0,0]}[tipo]||[1,1,1,1,1];
+  const leque={hang:[1,.1,0,-.1,-.6],vit:[0,.26,-.1,0,0],tres:[0,.2,0,-.2,0],rock:[0,.2,0,0,-.22]}[tipo]||[.5,.1,0,-.08,-.18];
+  const D=[];
+  for(let i=0;i<5;i++){const p=[V(...base[i])];
+   if(tipo==='cora2'){ // metade do coracao: dedos curvados e polegar descendo
+    if(i===0){p.push(V(.038,.038,.04),V(.036,.05,.085))}else{let a=.12;const o=p[0].clone();for(const c of comp[i]){a+=.42;o.add(V(0,Math.cos(a)*c*1.15,Math.sin(a)*c*1.15));p.push(o.clone())}}}
+   else if(tipo==='cora'&&i<2){p.push(...(i?[V(.033,.118,.012),V(.03,.132,.03),V(.022,.138,.046)]:[V(.04,.062,.024),V(.022,.1,.034),V(.008,.128,.038)]))}
+   else if(i===0){if(abre[0])p.push(V(.058,.045,.004),V(.076,.072,.002));else p.push(V(.026,.052,.028),V(.002,.068,.034))}
+   else{const o=p[0].clone(),d=V(Math.sin(leque[i]),Math.cos(leque[i]),0);let a=0;comp[i].forEach((c,k)=>{a+=abre[i]?.03:[1.35,1.6,.9][k];o.add(d.clone().multiplyScalar(Math.cos(a)*c).add(V(0,0,Math.sin(a)*c)));p.push(o.clone())})}
+   D.push(p)}
+  return D}
+ const cache={};
+ function geo(tipo){if(cache[tipo])return cache[tipo];const P=[],N=[],I=[];
+  const junta=(g,m)=>{g.applyMatrix4(m);const n=P.length/3,p=g.attributes.position,q=g.attributes.normal;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(q.getX(i),q.getY(i),q.getZ(i))}for(const i of g.index.array)I.push(i+n);g.dispose()};
+  const bola=(c,r,ez=1)=>junta(new T.SphereGeometry(r,10,8),new T.Matrix4().compose(c,new T.Quaternion(),V(1,1,ez)));
+  const osso=(a,b,ra,rb,ez=1)=>{const d=b.clone().sub(a),l=d.length();if(l>1e-4){const q=new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize());junta(new T.CylinderGeometry(rb,ra,l,10,1,true),new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),q,V(1,1,ez)))}bola(a,ra,ez);bola(b,rb,ez)};
+  const D=juntas(tipo);
+  D.forEach((p,i)=>{const r=i?[.0112,.0102,.0092,.0082]:[.0158,.0122,.0102];if(i===4)r.forEach((v,k)=>r[k]=v*.9);for(let k=0;k<p.length-1;k++)osso(p[k],p[k+1],r[k],r[k+1])});
+  // palma e pulso
+  for(let i=1;i<5;i++){osso(V(.016-.01*(i-1),-.012,0),D[i][0],.021,.0118,.62);if(i<4)osso(D[i][0],D[i+1][0],.0115,.0115,.9)}
+  osso(V(.012,0,.003),D[0][0],.026,.018,.75);osso(D[0][0],D[1][0],.015,.011,.7);osso(V(0,-.035,0),V(0,.006,0),.027,.028,.68);
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setIndex(I);return cache[tipo]=g}
+ const mat=new T.MeshStandardMaterial({color:0xa9745a,roughness:.62,envMapIntensity:.4}),maos=[1,-1].map(s=>{const m=new T.Mesh(geo('punho'),mat);m.visible=false;m.castShadow=true;m.frustumCulled=false;m.scale.x=s;S.add(m);return m});
+ // cor da pele: amostra a textura onde a mao original estava
+ const peles=new Map();
+ function pele(corpo){let malha=null,v=[];corpo.traverseVisible(o=>{if(!o.isSkinnedMesh||!o.material.map||!o.geometry.attributes.uv)return;const k=o.skeleton.bones.findIndex(b=>b.name==='RightHand');const si=o.geometry.attributes.skinIndex,sw=o.geometry.attributes.skinWeight,q=[];
+    for(let i=0;i<si.count;i++)if(si.getX(i)===k&&sw.getX(i)>.8)q.push(i);if(q.length>v.length){v=q;malha=o}});
+  if(!malha)return;const t=malha.material.map,im=t.image;if(!im||!im.width)return;let c=peles.get(t);
+  if(!c){const cv=document.createElement('canvas');cv.width=cv.height=256;const k=cv.getContext('2d');k.drawImage(im,0,0,256,256);const d=k.getImageData(0,0,256,256).data,uv=malha.geometry.attributes.uv,am=[];
+   for(const i of v){const x=Math.min(255,Math.max(0,Math.floor((uv.getX(i)%1)*256))),y=Math.min(255,Math.max(0,Math.floor((t.flipY?1-uv.getY(i):uv.getY(i))*256))),j=(y*256+x)*4;am.push([d[j],d[j+1],d[j+2]])}
+   am.sort((a,b)=>a[0]+a[1]+a[2]-b[0]-b[1]-b[2]);const m=am[Math.floor(am.length*.55)];c=new T.Color(m[0]/255,m[1]/255,m[2]/255);if(t.encoding===T.sRGBEncoding)c.convertSRGBToLinear();c.multiply(malha.material.color);peles.set(t,c)}
+  mat.color.copy(c);mat.color.r*=.9;mat.color.g*=.95;mat.color.b*=.95}
+ // aplica a pose antes do desenho; devolve a funcao que desfaz
+ function aplica(tipo,corpo,cam,mira,vp,selfie){
+  const voltas=[],guarda=o=>voltas.push([o,o.quaternion.clone(),o.scale.clone(),o.position.clone()]),b=n=>corpo.getObjectByName(n);
+  const h=A.h,F=V(Math.sin(h),0,Math.cos(h)),R=V(-Math.cos(h),0,Math.sin(h)),U=V(0,1,0);
+  corpo.updateMatrixWorld(true);const parado=A.v<.3&&!A.ar;
+  if(tipo==='agacha'&&parado){const eixo=corpo.children.find(o=>o.getObjectByName&&o.getObjectByName('Hips'))||corpo,pes=['Right','Left'].map(n=>vp(b(n+'Foot'))),qp=['Right','Left'].map(n=>b(n+'Foot').getWorldQuaternion(new T.Quaternion()));
+   guarda(eixo);eixo.position.y-=.42;corpo.updateMatrixWorld(true);
+   ['Right','Left'].forEach((n,i)=>{const s=i?-1:1,c=b(n+'UpLeg'),j=b(n+'Leg'),p=b(n+'Foot');for(const o of[c,j,p])guarda(o);
+    dobra(c,j,p,pes[i].clone(),F.clone().addScaledVector(R,s*.55),mira,vp);p.quaternion.copy(p.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(qp[i]));p.updateMatrixWorld(true)});
+   const tronco=b('Spine02');guarda(tronco);girar(tronco,R,.22,F)}
+  const cab=b('Head');guarda(cab);const Hc=vp(cab).add(V(0,.07,0));
+  // cada mao: [lado, pos relativa a cabeca (fora,cima,frente), dir dos dedos, palma, forma, cotovelo]
+  const P=(s,p,d,n,f,co)=>({s,p,d,n,f,co});let M=[];const s=selfie?-1:1;
+  const perto=(f,d=[-.12,1,.05],n=[0,0,1],p=[.2,-.2,.17])=>P(s,p,d,n,f);
+  if(tipo==='hang')M=[perto('hang',[-.55,.82,0],[0,0,1])];
+  else if(tipo==='vit')M=[perto('vit')];
+  else if(tipo==='tres')M=[perto('tres')];
+  else if(tipo==='rock')M=[perto('rock')];
+  else if(tipo==='joia')M=[perto('joia',[-1,.05,.15],[0,0,-1],[.22,-.24,.19])];
+  else if(tipo==='cora')M=[perto('cora',[-.45,.85,0],[0,0,1],[.18,-.2,.17])];
+  else if(tipo==='cora2')M=[1,-1].map(k=>P(k,[.098,-.43,.3],[-.72,.69,0],[-.69,-.72,0],'cora2',[1,-.7,0]));
+  else if(tipo==='forca')M=[1,-1].map(k=>P(k,[.34,-.04,.04],[-.35,.93,0],[-1,0,0],'punho',[1,-.15,0]));
+  else if(tipo==='cruza'&&parado)M=[1,-1].map(k=>P(k,[-.1,k>0?-.44:-.5,k>0?.2:.15],[-1,.3,-.45],[0,0,-1],'aberta',[.6,-1,.3]));
+  else if(tipo==='cintura'&&parado)M=[1,-1].map(k=>P(k,[.2,-.64,.03],[-.5,-.75,.4],[-1,0,0],'punho',[1,.1,-.15]));
+  else if(tipo==='agacha'&&parado)M=[1,-1].map(k=>P(k,[.13,-.52,.34],[-.55,-.7,.45],[-.3,-.3,-.9],null,[1,-.8,0]));
+  if(M.length)pele(corpo);
+  for(const q of M){const lado=q.s>0?'Right':'Left',br=b(lado+'Arm'),an=b(lado+'ForeArm'),mao=b(lado+'Hand');if(!br||!an||!mao)continue;for(const o of[br,an,mao])guarda(o);
+   const w=v=>R.clone().multiplyScalar(v[0]*q.s).addScaledVector(U,v[1]).addScaledVector(F,v[2]);
+   const alvo=Hc.clone().add(w(q.p)),co=q.co?w(q.co):R.clone().multiplyScalar(q.s*.35).addScaledVector(U,-1);
+   dobra(br,an,mao,alvo,co,mira,vp);
+   if(!q.f)continue;
+   const Y=w(q.d).normalize(),Z=w(q.n);Z.addScaledVector(Y,-Z.dot(Y)).normalize();const X=Y.clone().cross(Z),m=maos[q.s>0?0:1];
+   m.geometry=geo(q.f);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z));m.position.copy(vp(mao));m.visible=true;mao.scale.setScalar(.001)}
+  if(selfie&&M.length){girar(cab,F,-.13,null)}
+  corpo.updateMatrixWorld(true);
+  return()=>{for(let i=voltas.length-1;i>=0;i--){const[o,q,e,p]=voltas[i];o.quaternion.copy(q);o.scale.copy(e);o.position.copy(p)}for(const m of maos)m.visible=false}}
+ function girar(o,eixo,a){const q=new T.Quaternion().setFromAxisAngle(eixo,a).multiply(o.getWorldQuaternion(new T.Quaternion()));o.quaternion.copy(o.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(q));o.updateMatrixWorld(true)}
+ // braco/perna de dois ossos ate o alvo, dobrando na direcao pedida
+ function dobra(a,m,f,alvo,dir,mira,vp){const o=vp(a),l1=vp(m).distanceTo(o),l2=vp(f).distanceTo(vp(m)),d=alvo.clone().sub(o),L=Math.min(l1+l2-.004,Math.max(Math.abs(l1-l2)+.01,d.length()));d.normalize();
+  const c=Math.max(-1,Math.min(1,(l1*l1+L*L-l2*l2)/(2*l1*L))),n=dir.clone().addScaledVector(d,-dir.dot(d)).normalize();
+  mira(a,m,o.clone().addScaledVector(d,c*l1).addScaledVector(n,Math.sqrt(1-c*c)*l1));mira(m,f,o.clone().addScaledVector(d,L))}
+ return{LISTA,aplica,atual:''}})();
 // ===== celular do jogo: foto, selfie, video e galeria =====
 {const css=document.createElement('style');css.textContent=`
 #bCel{position:fixed;left:232px;top:calc(env(safe-area-inset-top,0px) + 56px);width:auto;height:40px;border-radius:20px;padding:0 14px;font-size:17px}
@@ -1415,7 +1498,7 @@ body.cel .pad{z-index:31}
 #cel button,#gal button{box-shadow:none;margin:0;min-width:0;width:auto;height:auto;padding:0;border:0;background:none;color:#fff;font:600 15px -apple-system,system-ui,sans-serif}
 #cTopo{left:0;right:0;top:0;height:calc(env(safe-area-inset-top,0px) + 58px);background:#000;display:flex;align-items:flex-end;justify-content:space-between;padding:0 18px 12px;box-sizing:border-box}
 #cVisor{left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 58px);bottom:0;touch-action:none}
-#cBase{right:0;width:96px;top:calc(env(safe-area-inset-top,0px) + 70px);pointer-events:none!important}#cBase *{pointer-events:auto}
+#cBase{right:0;width:96px;top:calc(env(safe-area-inset-top,0px) + 116px);pointer-events:none!important}#cBase *{pointer-events:auto}
 #cModos{display:flex;gap:20px}
 #cel #cModos button{opacity:.55;letter-spacing:1px}#cel #cModos button.on{opacity:1;color:#ffd60a}
 #cBotoes{display:flex;flex-direction:column;gap:14px;align-items:flex-end;padding-right:14px}
@@ -1424,6 +1507,8 @@ body.cel .pad{z-index:31}
 #cDisparo::after{content:'';position:absolute;inset:4px;border-radius:50%;background:#fff;transition:.15s}
 #cel.video #cDisparo::after{background:#ff3b30}#cel.gravando #cDisparo::after{inset:20px;border-radius:7px}
 #cel #cVira{width:54px;height:54px;border-radius:50%;background:#333;font-size:12px}
+#cel #cPoses{left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 64px);gap:8px;overflow-x:auto;padding:4px 12px;scrollbar-width:none;touch-action:pan-x}
+#cel #cPoses button{flex:none;background:#0009;border-radius:16px;padding:7px 12px;font-size:13px}#cel #cPoses button.on{background:#ffd60a;color:#111}
 #cTempo{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;background:#ff3b30;border-radius:6px;padding:2px 9px;font:700 15px monospace;display:none}#cel.gravando #cTempo{display:block}
 #cFlash{inset:0;background:#fff;opacity:0;pointer-events:none!important;transition:opacity .35s}
 body.celjogo #cVisor{display:none}body.celjogo #cTopo{background:none;pointer-events:none}body.celjogo #cTopo *{pointer-events:auto}body.celjogo #cInfo{display:none}
@@ -1441,20 +1526,23 @@ body.celjogo #cVisor{display:none}body.celjogo #cTopo{background:none;pointer-ev
  const modos=el('div','cModos',topo),mFoto=el('button','mFoto',modos,'FOTO'),mVideo=el('button','mVideo',modos,'VÍDEO');
  const bts=el('div','cBotoes',base),mini=el('button','cMini',bts),disparo=el('button','cDisparo',bts),vira=el('button','cVira',bts);
  const C_={aberto:false,video:false,cam:'tras',yaw:0,pitch:0,zoom:1,tirar:false,rec:null,az:0};celular_=C_;
- const NOMES={tras:'Traseira',selfie:'Selfie',jogo:'Jogo'};
+ const NOMES={tras:'Traseira',selfie:'Selfie',corpo:'Corpo',jogo:'Jogo'};
+ const barra=el('div','cPoses',tela_),chips=POSE.LISTA.map(([id,nome,so])=>{const c=el('button','',barra,nome);c.onclick=()=>{POSE.atual=id;if(id&&C_.cam!=='selfie'&&C_.cam!=='corpo'){C_.cam=so?'corpo':'selfie';C_.yaw=C_.pitch=0;C_.zoom=1;solta()}if(so&&C_.cam==='selfie'){C_.cam='corpo';C_.yaw=C_.pitch=0;C_.zoom=1}pinta()};return{c,id,so}});
  function pinta(){document.body.classList.toggle('cel',C_.aberto);document.body.classList.toggle('celjogo',C_.aberto&&C_.cam==='jogo');tela_.classList.toggle('video',C_.video);
-  mFoto.className=C_.video?'':'on';mVideo.className=C_.video?'on':'';vira.textContent='⟲ '+NOMES[C_.cam];info.textContent=C_.cam==='jogo'?'':NOMES[C_.cam]+' · '+C_.zoom.toFixed(1)+'x'}
+  mFoto.className=C_.video?'':'on';mVideo.className=C_.video?'on':'';vira.textContent='⟲ '+NOMES[C_.cam];info.textContent=C_.cam==='jogo'?'':NOMES[C_.cam]+' · '+C_.zoom.toFixed(1)+'x';
+  barra.style.display=pe?'flex':'none';for(const q of chips)q.c.className=q.id===POSE.atual?'on':''}
  const solta=()=>{J.x=J.y=0;for(const k in K)K[k]=false};
  bCel.onclick=()=>{if(foto)return;C_.aberto=true;C_.video=false;C_.cam='tras';C_.yaw=C_.pitch=0;C_.zoom=1;C_.az=pe?A.h:h;solta();pinta();ultima_()};
  fechar.onclick=()=>{para();C_.aberto=false;solta();pinta()};
  mFoto.onclick=()=>{if(C_.rec)return;C_.video=false;if(C_.cam==='jogo')C_.cam='tras';solta();pinta()};
  mVideo.onclick=()=>{C_.video=true;C_.cam='jogo';pinta()};
- vira.onclick=()=>{const l=C_.video?['jogo','selfie','tras']:['tras','selfie'];C_.cam=l[(l.indexOf(C_.cam)+1)%l.length];C_.yaw=C_.pitch=0;C_.zoom=1;C_.az=pe?A.h:h;solta();pinta()};
+ vira.onclick=()=>{const l=C_.video?['jogo','selfie','corpo','tras']:pe?['tras','selfie','corpo']:['tras','selfie'];C_.cam=l[(l.indexOf(C_.cam)+1)%l.length];C_.yaw=C_.pitch=0;C_.zoom=1;C_.az=pe?A.h:h;solta();pinta()};
  // arrastar no visor aponta a camera; pinca da zoom
  const dd=new Map();visor.onpointerdown=e=>{visor.setPointerCapture(e.pointerId);dd.set(e.pointerId,[e.clientX,e.clientY])};
  visor.onpointermove=e=>{const a=dd.get(e.pointerId);if(!a)return;const o=[...dd].find(q=>q[0]!==e.pointerId);
   if(o){const b=o[1],d0=Math.hypot(a[0]-b[0],a[1]-b[1]),d1=Math.hypot(e.clientX-b[0],e.clientY-b[1]);if(d0>10)C_.zoom=Math.max(.8,Math.min(5,C_.zoom*d1/d0));pinta()}
   else if(C_.cam==='tras'&&pe){C_.az+=(e.clientX-a[0])*.006/C_.zoom;C_.pitch=Math.max(-1.2,Math.min(1.2,C_.pitch+(e.clientY-a[1])*.005/C_.zoom))}
+  else if(C_.cam==='corpo'){C_.yaw-=(e.clientX-a[0])*.008;C_.pitch=Math.max(-.15,Math.min(.8,C_.pitch+(e.clientY-a[1])*.005))}
   else{C_.yaw+=(e.clientX-a[0])*(C_.cam==='selfie'?-.005:.006)/C_.zoom;C_.pitch+=(e.clientY-a[1])*.005/C_.zoom;
    const ly=C_.cam==='selfie'?1:3.14,lp=C_.cam==='selfie'?.6:1.2;C_.yaw=Math.max(-ly,Math.min(ly,C_.yaw));C_.pitch=Math.max(-lp,Math.min(lp,C_.pitch))}
   a[0]=e.clientX;a[1]=e.clientY};
@@ -1507,17 +1595,22 @@ body.celjogo #cVisor{display:none}body.celjogo #cTopo{background:none;pointer-ev
   if(!C_.aberto||C_.cam==='jogo'){desenharJogo(vel,dt);depois();return}
   const guardaP=C.position.clone(),guardaQ=C.quaternion.clone(),guardaF=C.fov,px=pe?A.x:x,py=pe?A.y:y,pz=pe?A.z:z,rumo=pe?A.h:h,some=[],voltas=[];
   const corpoQ=pe?andarilho:(modelo||piloto);corpoQ.updateMatrixWorld(true);const cabeca=corpoQ.getObjectByName('Head'),H_=cabeca?vp(cabeca):new T.Vector3(px,py+1.6,pz);H_.y+=.07;
-  if(C_.cam==='selfie'){const a=rumo+C_.yaw,p=C_.pitch+.08,d=.78,frente=new T.Vector3(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p));
+  if(C_.cam==='selfie'){const a=rumo+C_.yaw,p=C_.pitch+.08,d=pe&&POSE.atual?.96:.78,frente=new T.Vector3(Math.sin(a)*Math.cos(p),Math.sin(p),Math.cos(a)*Math.cos(p));
    C.position.copy(H_).addScaledVector(frente,d);C.position.y=Math.max(C.position.y,alt(C.position.x,C.position.z)+.15);C.fov=62/C_.zoom;C.lookAt(H_.x,H_.y-.1,H_.z);
-   if(pe&&!A.acao){const br=andarilho.getObjectByName('RightArm'),an=andarilho.getObjectByName('RightForeArm'),mao=andarilho.getObjectByName('RightHand');
+   if(pe&&!A.acao){if(POSE.atual)voltas.push(POSE.aplica(POSE.atual,andarilho,C,mira,vp,true));
+    const br=andarilho.getObjectByName('RightArm'),an=andarilho.getObjectByName('RightForeArm'),mao=andarilho.getObjectByName('RightHand');
     if(br&&an&&mao){const lado=new T.Vector3(1,0,0).applyQuaternion(C.quaternion),cima=new T.Vector3(0,1,0).applyQuaternion(C.quaternion),alvo=C.position.clone().addScaledVector(lado,-.2).addScaledVector(cima,-.26);
-     for(const o of[br,an])voltas.push([o,o.quaternion.clone()]);mira(br,an,alvo.clone().addScaledVector(cima,-.12));mira(an,mao,alvo);
+     for(const o of[br,an]){const q=o.quaternion.clone();voltas.push(()=>o.quaternion.copy(q))}mira(br,an,alvo.clone().addScaledVector(cima,-.12));mira(an,mao,alvo);
      fone.position.copy(vp(mao)).addScaledVector(C.position.clone().sub(vp(mao)).normalize(),.05).addScaledVector(cima,.04);fone.lookAt(C.position);fone.visible=true}}}
+  else if(C_.cam==='corpo'){const a=rumo+C_.yaw;let p=C_.pitch+.08;const cyy=py+(POSE.atual==='agacha'?.65:.98);const livre=(d,p)=>{const cam=cyy+Math.sin(p)*d;for(let k=.35;k<=d+.15;k+=.15){const q=k*Math.cos(p);if(alt(px+Math.sin(a)*q,pz+Math.cos(a)*q)>py+.12+(cam-py-.12)*Math.min(1,k/d))return false}return true};
+   let d=2.9;if(!livre(d,p)){const alto=[.3,.45,.6].map(k=>C_.pitch+k).find(k=>livre(d,k));if(alto!=null)p=alto;else while(d>1.2&&!livre(d,p))d-=.1}
+   C.position.set(px+Math.sin(a)*Math.cos(p)*d,cyy+Math.sin(p)*d,pz+Math.cos(a)*Math.cos(p)*d);C.position.y=Math.max(C.position.y,alt(C.position.x,C.position.z)+.15);C.fov=Math.min(80,48*Math.max(1,2.5/d))/C_.zoom;C.lookAt(px,cyy,pz);
+   if(pe&&POSE.atual)voltas.push(POSE.aplica(POSE.atual,andarilho,C,mira,vp,false))}
   else{const a=pe?C_.az:rumo+C_.yaw,p=-C_.pitch;C.position.set(px+Math.sin(a)*.22,Math.max(py+1.45,H_.y-.06),pz+Math.cos(a)*.22);C.fov=72/C_.zoom;
    C.lookAt(C.position.x+Math.sin(a)*Math.cos(p),C.position.y+Math.sin(p),C.position.z+Math.cos(a)*Math.cos(p));
    const o=pe?andarilho:piloto;some.push([o,o.visible]);o.visible=false}
   C.updateProjectionMatrix();desenharJogo(0,dt);depois();
-  for(const[o,v_]of some)o.visible=v_;for(const[o,q]of voltas)o.quaternion.copy(q);fone.visible=false;C.position.copy(guardaP);C.quaternion.copy(guardaQ);C.fov=guardaF;C.updateProjectionMatrix()};
+  for(const[o,v_]of some)o.visible=v_;for(let i=voltas.length-1;i>=0;i--)voltas[i]();fone.visible=false;C.position.copy(guardaP);C.quaternion.copy(guardaQ);C.fov=guardaF;C.updateProjectionMatrix()};
  function depois(){if(!C_.aberto)return;
   if(C_.tirar){C_.tirar=false;fotografa();somDaCamera();flash.style.transition='none';flash.style.opacity=.85;requestAnimationFrame(()=>{flash.style.transition='opacity .35s';flash.style.opacity=0})}
   const r=C_.rec;if(r){desenha(r.c,recorte());const s=Math.floor((performance.now()-r.t0)/1000);tempoEl.textContent='00:'+String(s).padStart(2,'0');if(s>=59)para()}}
@@ -2890,7 +2983,7 @@ var vida_=(()=>{let t=0,peso=0,gesto='',tg=0,dur=2.6,espera=3,lado=1,feitos=null
    andarilho.updateMatrixWorld(true)}}})();
 var celular_=null;
 function antesPe(){const c=celular_;if(!c||!c.aberto||c.cam==='jogo')return;cy=c.cam==='tras'?c.az:A.h;ox=0}
-function dirJoy(){const c=celular_;return c&&c.aberto&&c.cam==='selfie'?Math.atan2(-J.x*.45,Math.abs(J.y)+.75):Math.atan2(J.x,J.y)}
+function dirJoy(){const c=celular_;return c&&c.aberto&&(c.cam==='selfie'||c.cam==='corpo')?Math.atan2(-J.x*.45,Math.abs(J.y)+.75):Math.atan2(J.x,J.y)}
 var pts_=document.getElementById('pts');
 ;// ===== segundo personagem (mesmo esqueleto do primeiro) =====
 var BONECO2=false;
