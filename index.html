@@ -2292,7 +2292,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   if(h1-A.y>.25&&h1-h0>.22){if(Math.abs(A.v)>7&&!c.carro){sai('Bateu! Caiu da moto');return}A.v*=-.2;nx=A.x;nz=A.z}
   if(Math.abs(nx-A.x-fx*A.v*dt)>1e-6||Math.abs(nz-A.z-fz*A.v*dt)>1e-6){if(Math.abs(A.v)>9&&!c.carro){sai('Bateu no muro!');return}A.v*=-.2;nx=A.x;nz=A.z}
   const antes=A.y;A.x=nx;A.z=nz;// altura do chao embaixo de cada roda (no carro sao 4): a frente, o lado e a altura saem dai
-  const bx=Math.sin(A.h),bz=Math.cos(A.h),roda_=(zz,b)=>alt(nx+bx*zz+bz*b,nz+bz*zz-bx*b),par=zz=>{const c_=roda_(zz,0);if(!c.carro)return[c_,c_];return[BIT,-BIT].map(b=>{const q=roda_(zz,b);return Math.abs(q-c_)>.6?c_:q})},F_=par(m.zf),T_=par(m.zt),hf=(F_[0]+F_[1])/2,ht=(T_[0]+T_[1])/2,chao=ht+(hf-ht)*(-m.zt)/m.eixo;
+  const bx=Math.sin(A.h),bz=Math.cos(A.h),roda_=(zz,b)=>alt(nx+bx*zz+bz*b,nz+bz*zz-bx*b),meio_=c.carro?alt(nx,nz):0,par=zz=>{let c_=roda_(zz,0);if(c.carro&&Math.abs(c_-meio_)>1.15)c_=meio_;if(!c.carro)return[c_,c_];return[BIT,-BIT].map(b=>{const q=roda_(zz,b);return Math.abs(q-c_)>.6?c_:q})},F_=par(m.zf),T_=par(m.zt),hf=(F_[0]+F_[1])/2,ht=(T_[0]+T_[1])/2,chao=ht+(hf-ht)*(-m.zt)/m.eixo;
   if(c.carro)lado+=((A.ar?0:Math.atan2((F_[0]+T_[0]-F_[1]-T_[1])/2,2*BIT))-lado)*Math.min(1,(A.ar?1.5:14)*dt);else lado=0;
   if(!A.ar){ang+=(Math.atan2(hf-ht,m.eixo)-ang)*Math.min(1,14*dt);
    const voo=antes+subida*dt-4.9*dt*dt;
@@ -2353,8 +2353,11 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  const carrega=(n,cb,ruim)=>{if(prontas[n])return cb(prontas[n]);if(pedidos[n]){pedidos[n].push([cb,ruim]);return}pedidos[n]=[[cb,ruim]];const s=document.createElement('script');s.src='motos/m'+n+'.js';
   const fim=ok=>{const l=pedidos[n];delete pedidos[n];s.remove();for(const c of l)ok?c[0](prontas[n]):c[1]&&c[1]()};
   s.onload=()=>{const d=window.__MOTOS&&window.__MOTOS[n];if(d){prontas[n]=monta(d);delete window.__MOTOS[n]}fim(!!prontas[n])};s.onerror=()=>fim(false);document.head.appendChild(s)};
- function estaciona(n){const m=prontas[n],v=vaga[n-1];if(!m||!v||A.moto===n)return;const[x_,z_,h_]=v,f=[Math.sin(h_),Math.cos(h_)],e=m.eixo/2,l=m.carro?.75:0,y_=(a,b)=>alt(x_+f[0]*a+f[1]*b,z_+f[1]*a-f[0]*b),yf=y_(e,0),yt=y_(-e,0);
-  m.fora.position.set(x_,(yf+yt)/2,z_);m.fora.rotation.set(-Math.atan2(yf-yt,2*e),h_,l?Math.atan2(y_(0,l)-y_(0,-l),2*l):0);m.deita.rotation.z=0;m.pivo.rotation.x=0;if(!m.carro)m.deita.rotation.z=.1;m.vira(m.carro?0:.25);m.parada=true;m.fora.visible=true;desenha(m.pn,null)}
+ // como o veiculo parado assenta no chao; roda que cairia em cima de muro ou telhado usa o chao do meio
+ function assenta(x_,z_,h_,e,carro){const f=[Math.sin(h_),Math.cos(h_)],c0=alt(x_,z_),y_=(a,b)=>{const q=alt(x_+f[0]*a+f[1]*b,z_+f[1]*a-f[0]*b);return q},eixo_=a=>{let c=y_(a,0);if(Math.abs(c-c0)>e*.85)c=c0;if(!carro)return[c,c];return[.78,-.78].map(b=>{const q=y_(a,b);return Math.abs(q-c)>.6?c:q})},F=eixo_(e),R_=eixo_(-e),yf=(F[0]+F[1])/2,yt=(R_[0]+R_[1])/2;
+  return[(yf+yt)/2,-Math.atan2(yf-yt,2*e),carro?Math.atan2((F[0]+R_[0]-F[1]-R_[1])/2,1.56):0]}
+ function estaciona(n){const m=prontas[n],v=vaga[n-1];if(!m||!v||A.moto===n)return;const[x_,z_,h_]=v,p=assenta(x_,z_,h_,m.eixo/2,m.carro);
+  m.fora.position.set(x_,p[0],z_);m.fora.rotation.set(p[1],h_,p[2]);m.deita.rotation.z=0;m.pivo.rotation.x=0;if(!m.carro)m.deita.rotation.z=.1;m.vira(m.carro?0:.25);m.parada=true;m.fora.visible=true;desenha(m.pn,null)}
  function muda(n,x_,z_,h_,deFora){vaga[n-1]=[x_,z_,h_];if(deFora)estaciona(n);else if(window.__online)window.__online.vaga(n,x_,z_,h_)}
  const casa=n=>{const v=VAGAS0[n-1];muda(n,v[0],v[1],v[2]);estaciona(n)};
  // ---- versao leve de todos os veiculos: sempre no lugar, da pra ver de longe ----
@@ -2365,7 +2368,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
     const m=new T.Mesh(g,mt);m.rotation.order='YXZ';m.receiveShadow=true;m.visible=false;S.add(m);vulto[n]={m,e:d.e/2,k:d.k,onde:null};L[n]=null;setTimeout(um,12)};um()};
   const s=document.createElement('script');s.src='motos/longe.js';s.onload=()=>{s.remove();poeV()};s.onerror=()=>{s.remove();setTimeout(()=>{const s2=document.createElement('script');s2.src='motos/longe.js?2';s2.onload=poeV;document.head.appendChild(s2)},8000)};document.head.appendChild(s)}
  let alheio_=[];function vultos(){const px=C.position.x,pz=C.position.z;for(const n in vulto){const o=vulto[n],v=vaga[n-1],m=prontas[n];if(!v)continue;
-   if(o.onde!==v){o.onde=v;const[x_,z_,h_]=v,f=[Math.sin(h_),Math.cos(h_)],y_=(a,b)=>alt(x_+f[0]*a+f[1]*b,z_+f[1]*a-f[0]*b),yf=y_(o.e,0),yt=y_(-o.e,0);o.m.position.set(x_,(yf+yt)/2,z_);o.m.rotation.set(-Math.atan2(yf-yt,2*o.e),h_,o.k?Math.atan2(y_(0,.75)-y_(0,-.75),1.5):0)}
+   if(o.onde!==v){o.onde=v;const[x_,z_,h_]=v,p=assenta(x_,z_,h_,o.e,o.k);o.m.position.set(x_,p[0],z_);o.m.rotation.set(p[1],h_,p[2])}
    const d=Math.hypot(v[0]-px,v[1]-pz),fora=+A.moto===+n||alheio_.includes(+n),real=!!(m&&m.parada&&!fora&&d<(o.real?52:46));o.real=real;if(m&&m.parada)m.fora.visible=real;o.m.visible=!real&&!fora;o.m.castShadow=d<75}}
  let conta_=0,falhou=0;
  function ronda(dt){conta_+=dt;if(conta_<.5)return;conta_=0;const px=pe?A.x:x,pz=pe?A.z:z,dist_=n=>Math.hypot(vaga[n-1][0]-px,vaga[n-1][1]-pz),alheio=alheio_=window.__online?window.__online.emUso():[];
