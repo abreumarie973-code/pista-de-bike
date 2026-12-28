@@ -2354,11 +2354,21 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   m.fora.position.set(x_,(yf+yt)/2,z_);m.fora.rotation.set(-Math.atan2(yf-yt,2*e),h_,l?Math.atan2(y_(0,l)-y_(0,-l),2*l):0);m.deita.rotation.z=0;m.pivo.rotation.x=0;if(!m.carro)m.deita.rotation.z=.1;m.vira(m.carro?0:.25);m.parada=true;m.fora.visible=true;desenha(m.pn,null)}
  function muda(n,x_,z_,h_,deFora){vaga[n-1]=[x_,z_,h_];if(deFora)estaciona(n);else if(window.__online)window.__online.vaga(n,x_,z_,h_)}
  const casa=n=>{const v=VAGAS0[n-1];muda(n,v[0],v[1],v[2]);estaciona(n)};
+ // ---- versao leve de todos os veiculos: sempre no lugar, da pra ver de longe ----
+ const vulto={};{const poeV=()=>{const L=window.__LONGE;if(!L)return;const mt=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1,metalness:1,envMapIntensity:.9});
+   mt.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('void main() {','attribute vec2 rm;varying vec2 vRm;void main() {vRm=rm;');s.fragmentShader=s.fragmentShader.replace('void main() {','varying vec2 vRm;void main() {').replace('#include <roughnessmap_fragment>','float roughnessFactor=max(.06,vRm.x);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vRm.y;')};
+   const fila=Object.keys(L).map(Number),um=()=>{const n=fila.shift();if(!n){delete window.__LONGE;return}const d=L[n],g=new T.BufferGeometry(),c=new Uint8Array(bytes(d.c)),q=c.length/5,cor_=new Float32Array(q*3),rm=new Uint8Array(q*2);for(let i=0;i<q;i++){for(let j=0;j<3;j++)cor_[i*3+j]=Math.pow(c[i*5+j]/255,2.2);rm[i*2]=c[i*5+3];rm[i*2+1]=c[i*5+4]}
+    g.setAttribute('position',new T.BufferAttribute(f32(d.p,Int16Array,8000),3));g.setAttribute('normal',new T.BufferAttribute(f32(d.n,Int8Array,120),3));g.setAttribute('color',new T.BufferAttribute(cor_,3));g.setAttribute('rm',new T.BufferAttribute(rm,2,true));g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(d.i)),1));g.computeBoundingSphere();
+    const m=new T.Mesh(g,mt);m.rotation.order='YXZ';m.receiveShadow=true;m.visible=false;S.add(m);vulto[n]={m,e:d.e/2,k:d.k,onde:null};L[n]=null;setTimeout(um,12)};um()};
+  const s=document.createElement('script');s.src='motos/longe.js';s.onload=()=>{s.remove();poeV()};s.onerror=()=>{s.remove();setTimeout(()=>{const s2=document.createElement('script');s2.src='motos/longe.js?2';s2.onload=poeV;document.head.appendChild(s2)},8000)};document.head.appendChild(s)}
+ let alheio_=[];function vultos(){const px=C.position.x,pz=C.position.z;for(const n in vulto){const o=vulto[n],v=vaga[n-1],m=prontas[n];if(!v)continue;
+   if(o.onde!==v){o.onde=v;const[x_,z_,h_]=v,f=[Math.sin(h_),Math.cos(h_)],y_=(a,b)=>alt(x_+f[0]*a+f[1]*b,z_+f[1]*a-f[0]*b),yf=y_(o.e,0),yt=y_(-o.e,0);o.m.position.set(x_,(yf+yt)/2,z_);o.m.rotation.set(-Math.atan2(yf-yt,2*o.e),h_,o.k?Math.atan2(y_(0,.75)-y_(0,-.75),1.5):0)}
+   const d=Math.hypot(v[0]-px,v[1]-pz),fora=+A.moto===+n||alheio_.includes(+n),real=!!(m&&m.parada&&!fora&&d<(o.real?52:46));o.real=real;if(m&&m.parada)m.fora.visible=real;o.m.visible=!real&&!fora;o.m.castShadow=d<75}}
  let conta_=0,falhou=0;
- function ronda(dt){conta_+=dt;if(conta_<.5)return;conta_=0;const px=pe?A.x:x,pz=pe?A.z:z,dist_=n=>Math.hypot(vaga[n-1][0]-px,vaga[n-1][1]-pz),alheio=window.__online?window.__online.emUso():[];
-  let quer=0,dq=75;for(let n=1;n<=vaga.length;n++){if(!vaga[n-1])continue;const m=prontas[n],d=dist_(n);if(m){if(A.moto!==n){m.fora.visible=m.parada&&d<130&&!alheio.includes(n);const s_=d<30;if(s_!==m.sombra){m.sombra=s_;m.fora.traverse(o=>{if(o.isMesh&&o.geometry.attributes.uv)o.castShadow=s_})}}}else if(d<dq&&!pedidos[n]&&!alheio.includes(n)){dq=d;quer=n}}
+ function ronda(dt){conta_+=dt;if(conta_<.5)return;conta_=0;const px=pe?A.x:x,pz=pe?A.z:z,dist_=n=>Math.hypot(vaga[n-1][0]-px,vaga[n-1][1]-pz),alheio=alheio_=window.__online?window.__online.emUso():[];
+  let quer=0,dq=75;for(let n=1;n<=vaga.length;n++){if(!vaga[n-1])continue;const m=prontas[n],d=dist_(n);if(m){if(A.moto!==n){if(!vulto[n])m.fora.visible=m.parada&&d<130&&!alheio.includes(n);const s_=d<30;if(s_!==m.sombra){m.sombra=s_;m.fora.traverse(o=>{if(o.isMesh&&o.geometry.attributes.uv)o.castShadow=s_})}}}else if(d<dq&&!pedidos[n]&&!alheio.includes(n)){dq=d;quer=n}}
   const tem=Object.keys(prontas).map(Number),livres=tem.filter(n=>n!==A.moto&&n!==querida&&!usos[n]).sort((a,b)=>dist_(b)-dist_(a));
-  if(tem.length>MAXV&&livres.length&&dist_(livres[0])>45||quer&&tem.length>=MAXV&&livres.length&&dist_(livres[0])>dq+12){const n=livres[0];prontas[n].some();delete prontas[n];return}
+  if(tem.length>MAXV&&livres.length&&dist_(livres[0])>45||quer&&tem.length>=MAXV&&livres.length&&dist_(livres[0])>dq+6){const n=livres[0];prontas[n].some();delete prontas[n];return}
   if(quer&&tem.length<MAXV&&!Object.keys(pedidos).length&&performance.now()>falhou){const n=quer;carrega(n,()=>{if(A.moto!==n&&querida!==n)estaciona(n)},()=>falhou=performance.now()+15000)}}
  function escolhe(n){querida=n;gal.querySelectorAll('[data-moto]').forEach(c=>c.dataset.on=+c.dataset.moto===n?1:0);if(A.moto===n)return;const vai=()=>{if(querida!==n)return;querida=0;if(A.moto)sai();const m=prontas[n];if(m.parada){m.parada=false;m.fora.visible=false}sobe(n)};
   if(prontas[n])return vai();aviso('Baixando '+NOMES[n-1]+'…');carrega(n,vai,()=>aviso('Sem conexão, tente de novo'))}
@@ -2379,8 +2389,8 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  addEventListener('keydown',e=>{if(e.code==='KeyL'&&A.moto&&!e.repeat)alterna()});pinta();
  const render_=FX.render;
  FX.render=(vel_,dt)=>{if(A.moto&&(!pe||A.acao!=='skate')){const m=moto();A.moto=0;window.__carro=false;SK=voltaSK;m.fora.visible=false;m.parada=false;som(0,0);eixoP.position.set(0,.9,0);maoGrip&&(maoGrip.fecha('Left',false),maoGrip.fecha('Right',false))}
-  som(A.v,ac);rotulo();painelAtualiza();acende();ronda(dt);barra.style.display=A.moto?'flex':'none';render_(vel_,dt)};
- window.__motoApi={sai,total:NOMES.length,copia:(n,cb)=>carrega(n,m=>{usos[n]=(usos[n]||0)+1;cb(m.copia(()=>{usos[n]=Math.max(0,usos[n]-1)}))}),estado:()=>{const m=A.moto&&prontas[A.moto];return m?{n:A.moto,fora:m.fora,deita:m.deita.rotation.z,pivo:m.pivo.rotation.x,ang:m.ang,roda:m.rodas[0].rotation.x,farol}:null},poeVaga:(n,x_,z_,h_)=>{if(VAGAS0[n-1]&&A.moto!==n)muda(n,x_,z_,h_,true)},vagas:()=>vaga.map((v,i)=>v&&[i+1,...v]).filter((v,i)=>v&&(v[1]!==VAGAS0[i][0]||v[2]!==VAGAS0[i][1])),carregadas:()=>Object.keys(prontas).map(Number),casas:VAGAS0,paradas:()=>Object.values(prontas).filter(m=>m.parada&&m.fora.visible)};
+  som(A.v,ac);rotulo();painelAtualiza();acende();ronda(dt);vultos();barra.style.display=A.moto?'flex':'none';render_(vel_,dt)};
+ window.__motoApi={vulto,sai,total:NOMES.length,copia:(n,cb)=>carrega(n,m=>{usos[n]=(usos[n]||0)+1;cb(m.copia(()=>{usos[n]=Math.max(0,usos[n]-1)}))}),estado:()=>{const m=A.moto&&prontas[A.moto];return m?{n:A.moto,fora:m.fora,deita:m.deita.rotation.z,pivo:m.pivo.rotation.x,ang:m.ang,roda:m.rodas[0].rotation.x,farol}:null},poeVaga:(n,x_,z_,h_)=>{if(VAGAS0[n-1]&&A.moto!==n)muda(n,x_,z_,h_,true)},vagas:()=>vaga.map((v,i)=>v&&[i+1,...v]).filter((v,i)=>v&&(v[1]!==VAGAS0[i][0]||v[2]!==VAGAS0[i][1])),carregadas:()=>Object.keys(prontas).map(Number),casas:VAGAS0,paradas:()=>Object.values(prontas).filter(m=>m.parada&&m.fora.visible)};
  window.__moto=()=>({atual,em:A.moto||0,x:+A.x.toFixed(2),z:+A.z.toFixed(2),v:+A.v.toFixed(2),mao:!!maoGrip})}
 // ===== favela: desenho do morro, ruas, casas, comercio, campinho, praca e mirante =====
 {const lote={},mats={};const lampadas=[],halos=[],pontos=[],noite_=[];
@@ -3450,7 +3460,7 @@ vec2 pingo(vec2 q,float e){vec2 g=q*e,i=floor(g),f=fract(g)-.5;float r=h(i),t=fr
 void main(){float dc=distance(cameraPosition,w);if(dc>110.)discard;
  vec4 n1=texture2D(uS,w.xz*.17+s),n2=texture2D(uS,w.xz*.53-s);float f=1.-length(u*vec2(1.,1.));f+=(n1.r-.5)*.95+(n2.g-.5)*.30+mol*.16;f*=smoothstep(1.02,.50,length(u));
  float a=smoothstep(.20,.25,f),um=smoothstep(.05,.22,f);if(um<.01)discard;
- vec2 o=vec2(sin(w.x*9.+tempo*1.7)+sin(w.z*13.-tempo),cos(w.z*11.+tempo*1.3))*.0022;
+ vec2 o=vec2(sin(w.x*9.+tempo*1.7)+sin(w.z*13.-tempo),cos(w.z*11.+tempo*1.3))*.0022/(1.+dc*dc*.012);
  if(ch>.01&&dc<34.)o+=(pingo(w.xz,3.2)+pingo(w.xz+5.3,4.7))*.05*ch*(1.-dc/34.);
  for(int i=0;i<6;i++){float t=tempo-on[i].z;if(t<2.4&&t>0.){vec2 d=w.xz-on[i].xy;float l=length(d),R_=t*1.5;o+=d/(l+.01)*sin((l-R_)*16.)*exp(-abs(l-R_)*3.2)*exp(-t*1.9)*on[i].w*.042;}}
  vec3 v=normalize(cameraPosition-w),nn=normalize(vec3(o.x*3.5,1.,o.y*3.5));float fr=.04+.96*pow(1.-clamp(dot(v,nn),0.,1.),4.);
