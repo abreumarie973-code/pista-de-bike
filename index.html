@@ -1461,7 +1461,7 @@ body.celjogo #cVisor{display:none}body.celjogo #cTopo{background:none;pointer-ev
   const ax=px+rel.x,ay=py+rel.y,az=pz+rel.z,fov=C.fov,perto=C.near,escala=osso&&vista===4?osso.scale.x:0;
   if(vista===4){
    // olhos: a cabeca some so neste quadro pra nao tapar a visao
-   const a=yv+ox,p=Math.max(-1.25,Math.min(1,-.3-oy*1.4)),fx=Math.sin(a),fz=Math.cos(a);
+   const a=yv+ox,p=Math.max(-1.25,Math.min(1,-(A.moto?.62:.3)-oy*1.4)),fx=Math.sin(a),fz=Math.cos(a);
    C.position.set(ax+Math.sin(yv)*.13,ay+.1,az+Math.cos(yv)*.13);C.fov=78;C.near=.04;
    C.lookAt(C.position.x+fx*Math.cos(p),C.position.y+Math.sin(p),C.position.z+fz*Math.cos(p));
    if(osso){osso.scale.setScalar(.001);osso.updateMatrixWorld(true)}
@@ -1823,23 +1823,105 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Q=()=>new T.Quaternion(),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
  const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
  const prontas={},pedidos={};let atual=0,querida=0,anterior_=null,voltaSK=null;
+ const f32=(b,C,k)=>Float32Array.from(new C(bytes(b)),x=>x/k);
+ const tela=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'),w,h);return c};
+ const textura=(c,rx=1,ry=1)=>{const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t};
+ // ---- pneus e rodas ----
+ let mats=null;
+ const materiais=()=>{if(mats)return mats;
+  const banda=cravo=>tela(256,256,(c,w,h)=>{c.fillStyle='#fff';c.fillRect(0,0,w,h);c.strokeStyle='#000';c.fillStyle='#000';c.lineCap='round';
+   // x = volta do pneu, y = perfil (0 e 1 = taloes, .5 = centro da banda)
+   if(cravo){for(let i=0;i<4;i++){const X=i*64;c.fillRect(X+28,h*.30,9,h*.40);c.fillRect(X,h*.385,64,8);c.fillRect(X,h*.60,64,8);c.fillRect(X+2,h*.27,8,h*.12);c.fillRect(X+2,h*.61,8,h*.12)}}
+   else{c.lineWidth=7;for(let i=0;i<8;i++){const X=i*32;c.beginPath();c.moveTo(X+2,h*.30);c.quadraticCurveTo(X+14,h*.38,X+26,h*.46);c.stroke();c.beginPath();c.moveTo(X+2,h*.70);c.quadraticCurveTo(X+14,h*.62,X+26,h*.54);c.stroke()}}
+   c.lineWidth=2;for(const y of[.14,.17,.83,.86]){c.beginPath();c.moveTo(0,h*y);c.lineTo(w,h*y);c.stroke()}});
+  const borracha=cravo=>new T.MeshStandardMaterial({color:0x17181a,roughness:.9,metalness:0,bumpMap:textura(banda(cravo),5,1),bumpScale:cravo?.012:.006,envMapIntensity:.35});
+  const m=(color,roughness,metalness)=>new T.MeshStandardMaterial({color,roughness,metalness,envMapIntensity:.8,side:T.DoubleSide});
+  return mats={liso:borracha(0),cravo:borracha(1),aro:m(0x17191c,.38,.75),prata:m(0xc4c8cc,.28,.95),disco:m(0x8d9298,.35,.95),pinca:m(0x9a1d18,.4,.5),preto:m(0x0c0d0e,.6,.2)}};
+ const torno=(pts,seg,mt)=>{const g=new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),seg);g.rotateZ(-Math.PI/2);const o=new T.Mesh(g,mt);o.castShadow=o.receiveShadow=true;return o};
+ function roda(R,w,tipo,nr,cravo){const M=materiais(),g=new T.Group(),Ra=R*.69,H=R-Ra;
+  // pneu: perfil redondo, do talao de um lado ao do outro (raio, lado)
+  const perfil=[[Ra,-w*.74],[Ra+H*.22,-w*.96],[Ra+H*.5,-w],[Ra+H*.74,-w*.94],[Ra+H*.9,-w*.74],[Ra+H*.975,-w*.42],[R,0],[Ra+H*.975,w*.42],[Ra+H*.9,w*.74],[Ra+H*.74,w*.94],[Ra+H*.5,w],[Ra+H*.22,w*.96],[Ra,w*.74]];
+  g.add(torno(perfil,56,cravo?M.cravo:M.liso));
+  if(cravo){const bl=new T.BoxGeometry(w*.34,.012,R*.085),im=new T.InstancedMesh(bl,M.cravo,30*3),o=new T.Object3D();let k=0;
+   for(let i=0;i<30;i++)for(const[dx,dr,da]of[[0,0,0],[-.66,-H*.075,.5],[.66,-H*.075,.5]]){const a=(i+da)/30*Math.PI*2,r=R+dr-.001;o.position.set(dx*w,Math.cos(a)*r,Math.sin(a)*r);o.rotation.set(a,0,0);o.updateMatrix();im.setMatrixAt(k++,o.matrix)}im.castShadow=true;g.add(im)}
+  // aro
+  const e=w*.68,liga=tipo==='liga';
+  g.add(torno([[Ra*1.015,-e*1.12],[Ra*.985,-e*1.12],[Ra*.93,-e*.7],[Ra*.9,-e*.25],[Ra*.9,e*.25],[Ra*.93,e*.7],[Ra*.985,e*1.12],[Ra*1.015,e*1.12]],56,M.aro));
+  for(const x of[-e*1.13,e*1.13]){const f=new T.Mesh(new T.TorusGeometry(Ra*.992,.0045,8,56),M.prata);f.rotation.y=Math.PI/2;f.position.x=x;g.add(f)}
+  const rh=R*.17;g.add(torno([[.012,-e*1.25],[rh*.6,-e*1.15],[rh,-e*.6],[rh*.8,0],[rh,e*.6],[rh*.6,e*1.15],[.012,e*1.25]],24,liga?M.aro:M.prata));
+  const eixo=torno([[.001,-w*1.55],[.017,-w*1.5],[.017,w*1.5],[.001,w*1.55]],10,M.prata);g.add(eixo);
+  if(liga){const L=Ra*.92-rh*.7,duplo=nr<=5;
+   for(let i=0;i<nr;i++){const braco=new T.Group();braco.rotation.x=i/nr*Math.PI*2;g.add(braco);
+    for(const dz of duplo?[-1,1]:[0]){const ge=new T.BoxGeometry(e*.55,L,R*(duplo?.042:.06),1,4,1),p=ge.attributes.position;
+     for(let j=0;j<p.count;j++){const t=p.getY(j)/L+.5;p.setX(j,p.getX(j)*(1.5-t*.7));p.setZ(j,p.getZ(j)*(1.35-t*.5)+dz*(.012+t*R*.09))}ge.computeVertexNormals();
+     const r=new T.Mesh(ge,M.aro);r.position.y=rh*.7+L/2;r.castShadow=true;braco.add(r)}}}
+  else{const ge=new T.CylinderGeometry(.0024,.0024,1,5),n=nr,Y=V(0,1,0);
+   for(let i=0;i<n;i++){const a=i/n*Math.PI*2,lado=i%2?1:-1,cruza=(i%4<2?1:-1)*.62,A0=V(lado*e*.95,Math.cos(a+cruza)*rh*.92,Math.sin(a+cruza)*rh*.92),B0=V(lado*e*.12,Math.cos(a)*Ra*.91,Math.sin(a)*Ra*.91),d=B0.clone().sub(A0),r=new T.Mesh(ge,M.prata);
+    r.scale.y=d.length();r.position.copy(A0).addScaledVector(d,.5);r.quaternion.setFromUnitVectors(Y,d.normalize());g.add(r)}}
+  return g}
+ function disco(R,x){const M=materiais(),g=new T.Group(),r=R*.5,sh=new T.Shape();sh.absarc(0,0,r,0,Math.PI*2);const furo=new T.Path();furo.absarc(0,0,r*.62,0,Math.PI*2,true);sh.holes.push(furo);
+  for(let i=0;i<18;i++){const a=i/18*Math.PI*2,f=new T.Path();f.absarc(Math.cos(a)*r*.82,Math.sin(a)*r*.82,r*.055,0,Math.PI*2,true);sh.holes.push(f)}
+  const d=new T.Mesh(new T.ExtrudeGeometry(sh,{depth:.005,bevelEnabled:false,curveSegments:28}),M.disco);d.rotation.y=Math.PI/2;g.add(d);
+  for(let i=0;i<5;i++){const br=new T.Group();br.rotation.x=i/5*Math.PI*2+.3;const b=new T.Mesh(new T.BoxGeometry(.004,r*.55,.016),M.preto);b.position.y=r*.4;br.add(b);g.add(br)}
+  g.position.x=x;return g}
+ // ---- painel digital ----
+ function painel(){const c=tela(320,200,()=>{}),tx=new T.CanvasTexture(c);tx.encoding=T.sRGBEncoding;tx.anisotropy=4;
+  const M=materiais(),g=new T.Group(),corpo=new T.Mesh(new T.BoxGeometry(.168,.11,.03),M.preto),aba=new T.Mesh(new T.BoxGeometry(.176,.012,.05),M.preto),
+   vis=new T.Mesh(new T.PlaneGeometry(.152,.095),new T.MeshBasicMaterial({map:tx,toneMapped:false}));
+  corpo.castShadow=true;aba.position.set(0,.06,.01);vis.position.z=.0158;g.add(corpo,aba,vis);return{g,k:c.getContext('2d'),tx}}
+ function desenha(p,v,giro,marcha,km,farol,cor){const k=p.k;k.fillStyle='#05070a';k.fillRect(0,0,320,200);
+  if(v===null){k.fillStyle='#1b232c';k.font='700 30px system-ui';k.textAlign='center';k.fillText('DESLIGADO',160,110);p.tx.needsUpdate=true;return}
+  // conta-giros em arco
+  for(let i=0;i<36;i++){const a=Math.PI*(1.02+i/35*.96),on=i/35<=giro,red=i>29;k.strokeStyle=on?(red?'#ff3b30':'#36d1ff'):(red?'#3a1513':'#182530');k.lineWidth=15;k.beginPath();k.arc(160,150,128,a,a+.062);k.stroke()}
+  k.textAlign='center';k.fillStyle='#8fa3b5';k.font='600 13px system-ui';for(let i=0;i<=12;i+=2){const a=Math.PI*(1.02+i/12*.96);k.fillText(i,160+Math.cos(a)*105,154+Math.sin(a)*105)}
+  k.fillStyle='#fff';k.font='800 82px system-ui';k.fillText(Math.round(Math.abs(v)*3.6),160,130);k.fillStyle='#8fa3b5';k.font='700 16px system-ui';k.fillText('km/h',160,152);
+  k.fillStyle=marcha==='N'?'#3ddc68':'#ffcf33';k.font='800 46px system-ui';k.fillText(marcha,284,150);k.fillStyle='#8fa3b5';k.font='600 12px system-ui';k.fillText('MARCHA',284,108);
+  for(let i=0;i<6;i++){k.fillStyle=i<5?'#e8eef4':'#27333d';k.fillRect(14+i*11,128,8,20)}k.fillStyle='#8fa3b5';k.fillText('COMB.',44,118);
+  const d=new Date();k.fillStyle='#e8eef4';k.font='700 17px system-ui';k.textAlign='left';k.fillText(('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2),14,186);
+  k.textAlign='right';k.fillText(km.toFixed(1)+' km',306,186);
+  if(farol){k.fillStyle=cor;k.beginPath();k.arc(148,178,10,-Math.PI/2,Math.PI/2);k.fill();k.strokeStyle=cor;k.lineWidth=3;for(const y of[170,178,186]){k.beginPath();k.moveTo(153,y);k.lineTo(176,y);k.stroke()}}
+  p.tx.needsUpdate=true}
+ // ---- farol ----
+ const CORES=[['Branco','#f4f7ff'],['Amarelo','#ffd21f'],['Azul','#3f8cff'],['Vermelho','#ff2d2d'],['Verde','#2dff6a'],['Roxo','#b04cff'],['Rosa','#ff3fb4']];
+ let luz=null,brilho=null;
+ const luzes=()=>{if(luz)return;luz=new T.SpotLight(0xffffff,0,24,.52,.55,1.4);S.add(luz);S.add(luz.target);
+  brilho=textura(tela(128,128,c=>{const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.18,'rgba(255,255,255,.85)');g.addColorStop(.45,'rgba(255,255,255,.22)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,128,128)}))};
+ function lampadas(d,corpo){luzes();const mf=new T.SpriteMaterial({map:brilho,blending:T.AdditiveBlending,depthWrite:false,transparent:true,toneMapped:false}),mc=mf.clone(),
+   facho=new T.MeshBasicMaterial({map:textura(tela(4,128,c=>{const g=c.createLinearGradient(0,0,0,128);g.addColorStop(0,'rgba(255,255,255,.9)');g.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=g;c.fillRect(0,0,4,128)})),blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.09,side:T.DoubleSide,toneMapped:false});
+  const g=new T.Group();for(const f of d.farol){const a=new T.Sprite(mf),b=new T.Sprite(mc);a.position.set(f[0],f[1],f[2]+.01);a.scale.set(d.farol.length>1?.17:.25,d.farol.length>1?.11:.17,1);b.position.copy(a.position);b.position.z+=.03;b.scale.set(.06,.045,1);g.add(a,b)}
+  const f0=d.farol[0],cone=new T.Mesh(new T.CylinderGeometry(.06,1.05,4.2,24,1,true),facho);cone.rotation.x=-Math.PI/2+.1;cone.position.set(0,f0[1]-.21,f0[2]+2.09);g.add(cone);
+  g.visible=false;corpo.add(g);return{g,mf,mc,facho,pos:V(0,f0[1],f0[2])}}
  function monta(d){const tex=(b,cor)=>{const t=new T.TextureLoader().load('data:image/jpeg;base64,'+b);t.flipY=false;t.anisotropy=4;if(cor)t.encoding=T.sRGBEncoding;return t};
   const mr=tex(d.m,false),mt=new T.MeshStandardMaterial({map:tex(d.a,true),roughnessMap:mr,metalnessMap:mr,roughness:1,metalness:.55,envMapIntensity:.7,side:T.DoubleSide});
-  const malha=p=>{const g=new T.BufferGeometry();
-   g.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(bytes(p.p)),x=>x/8000),3));
-   g.setAttribute('normal',new T.BufferAttribute(Float32Array.from(new Int8Array(bytes(p.n)),x=>x/127),3));
-   g.setAttribute('uv',new T.BufferAttribute(Float32Array.from(new Uint16Array(bytes(p.u)),x=>x/65535),2));
-   g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(p.i)),1));g.computeBoundingSphere();
-   const m=new T.Mesh(g,mt);m.castShadow=m.receiveShadow=true;return m};
+  const g=new T.BufferGeometry(),P0=f32(d.p,Int16Array,8000),N0=f32(d.n,Int8Array,127),W=new Uint8Array(bytes(d.w));
+  g.setAttribute('position',new T.BufferAttribute(P0.slice(),3));g.setAttribute('normal',new T.BufferAttribute(N0.slice(),3));g.setAttribute('uv',new T.BufferAttribute(f32(d.u,Uint16Array,65535),2));
+  g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(d.i)),1));g.computeBoundingSphere();
+  const malha=new T.Mesh(g,mt);malha.castShadow=malha.receiveShadow=true;malha.frustumCulled=false;
   // fora: posicao e direcao; deita: inclinacao na curva; pivo: empina em volta da roda de tras
   const fora=new T.Group(),deita=new T.Group(),pivo=new T.Group(),corpo=new T.Group(),zt=d.c[1][2];
-  fora.rotation.order='YXZ';fora.add(deita);deita.add(pivo);pivo.add(corpo);pivo.position.z=zt;corpo.position.z=-zt;
-  corpo.add(malha(d.partes[0]));const rodas=[0,1].map(i=>{const m=malha(d.partes[i+1]);m.position.fromArray(d.c[i]);corpo.add(m);return m});
-  fora.visible=false;S.add(fora);return{fora,deita,pivo,corpo,rodas,raios:d.r,eixo:d.c[0][2]-d.c[1][2],zf:d.c[0][2],zt,parada:false}}
+  fora.rotation.order='YXZ';fora.add(deita);deita.add(pivo);pivo.add(corpo);pivo.position.z=zt;corpo.position.z=-zt;corpo.add(malha);
+  const[tipo,nr,wf,wt,cravo]=d.roda,o=V().fromArray(d.col.o),eixoDir=V(0,Math.cos(d.col.rk),-Math.sin(d.col.rk));
+  // frente: roda, disco e pinca viram juntos com o guidao
+  const dir=new T.Group();dir.position.copy(o);corpo.add(dir);
+  const rodas=[roda(d.c[0][1],wf,tipo,nr,cravo),roda(d.c[1][1],wt,tipo,nr,cravo)];
+  rodas[0].position.fromArray(d.c[0]).sub(o);dir.add(rodas[0]);rodas[1].position.fromArray(d.c[1]);corpo.add(rodas[1]);
+  rodas[0].add(disco(d.c[0][1],wf+.012));rodas[1].add(disco(d.c[1][1]*.85,-wt-.01));
+  const pinca=new T.Mesh(new T.BoxGeometry(.028,d.c[0][1]*.3,.055),materiais().pinca);pinca.position.fromArray(d.c[0]).sub(o);pinca.position.x=wf+.026;pinca.position.z-=d.c[0][1]*.4;pinca.position.y+=.02;dir.add(pinca);
+  // tubos do garfo ate o eixo (fecham o vao onde o pneu antigo foi tirado)
+  for(const x of[-wf-.028,wf+.028]){const a=V(x,d.c[0][1],d.c[0][2]).sub(o),L=d.c[0][1]*1.15,t=new T.Mesh(new T.CylinderGeometry(.021,.023,L,12),materiais().aro);t.quaternion.setFromUnitVectors(V(0,1,0),eixoDir);t.position.copy(a).addScaledVector(eixoDir,L/2);t.castShadow=true;dir.add(t)}
+  const pn=painel();pn.g.position.fromArray(d.painel);corpo.add(pn.g);pn.g.lookAt(V().fromArray(d.olho));desenha(pn,null);
+  const fz=lampadas(d,corpo);
+  const move=[];for(let i=0;i<W.length;i++)if(W[i])move.push(i);
+  fora.visible=false;S.add(fora);
+  return{fora,deita,pivo,corpo,rodas,dir,o,eixoDir,ang:0,pn,fz,raios:[d.c[0][1],d.c[1][1]],eixo:d.c[0][2]-d.c[1][2],zf:d.c[0][2],zt,parada:false,
+   // vira o guidao, o garfo, o paralama e a roda da frente
+   vira(a){if(Math.abs(a-this.ang)<.004)return;this.ang=a;const pos=g.attributes.position.array,nor=g.attributes.normal.array,v=V(),q=Q();
+    for(const i of move){q.setFromAxisAngle(eixoDir,a*W[i]/255);v.fromArray(P0,i*3).sub(o).applyQuaternion(q).add(o).toArray(pos,i*3);v.fromArray(N0,i*3).applyQuaternion(q).toArray(nor,i*3)}
+    g.attributes.position.needsUpdate=g.attributes.normal.needsUpdate=true;dir.quaternion.setFromAxisAngle(eixoDir,a)}}}
  // ---- estado ----
  let ang=0,subida=0,emp=0,tempoEmp=0,deitado=0,ac=0,pesDe=null;
  const moto=()=>prontas[atual];
- function sai(cai){const m=moto();if(!A.moto||!m)return;A.moto=0;if(A.acao==='skate')A.acao='';SK=voltaSK;som(0,0);
+ function sai(cai){const m=moto();if(!A.moto||!m)return;A.moto=0;desenha(m.pn,null);try{localStorage.setItem('moto_km',km.toFixed(2))}catch(e){}if(A.acao==='skate')A.acao='';SK=voltaSK;som(0,0);
   maoGrip&&(maoGrip.fecha('Left',false),maoGrip.fecha('Right',false));eixoP.position.set(0,.9,0);andarilho.rotation.set(0,A.h,0);
   m.parada=true;m.deita.rotation.z=0;m.pivo.rotation.x=0;m.fora.position.set(A.x,alt(A.x,A.z),A.z);m.fora.rotation.set(-ang,A.h,0);
   // desce pelo lado esquerdo
@@ -1852,7 +1934,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   if(SK&&A.acao==='skate')SK.sai();
   if(A.acao||A.ar||A.truque||A.trilho){aviso('Espere parar no chão');return}
   for(const k in prontas)if(+k!==n&&prontas[k].parada){prontas[k].fora.visible=false;prontas[k].parada=false}
-  atual=n;
+  atual=n;pinta();
   if(m.parada){A.x=m.fora.position.x;A.z=m.fora.position.z;A.h=m.fora.rotation.y}else{m.fora.position.set(A.x,alt(A.x,A.z),A.z);m.fora.rotation.set(0,A.h,0)}
   A.y=alt(A.x,A.z);andarilho.position.set(A.x,A.y,A.z);andarilho.rotation.set(0,A.h,0);andarilho.updateMatrixWorld(true);
   // guarda o pe no chao (de pe) pra usar plano na pedaleira
@@ -1892,7 +1974,18 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   else{A.vy-=9.8*dt;A.y+=A.vy*dt;ang+=(lim(A.vy*.06,-.3,.4)-ang)*Math.min(1,3*dt);
    const piso=alt(A.x,A.z);if(A.y<=Math.max(chao,piso)){const bate=-A.vy;A.y=Math.max(chao,piso);A.ar=false;A.vy=0;subida=0;if(bate>11){sai('Caiu! Muito alto');return}A.agacha=Math.min(.5,bate/12)}}
   if(Math.abs(A.v)>.6&&!foto)cy+=Math.atan2(Math.sin(A.h-cy),Math.cos(A.h-cy))*Math.min(1,2.6*dt);
-  for(let i=0;i<2;i++)m.rodas[i].rotation.x+=A.v*dt/m.raios[i]}
+  for(let i=0;i<2;i++)m.rodas[i].rotation.x+=A.v*dt/m.raios[i];km+=Math.abs(A.v)*dt/1000;
+  m.vira(m.ang+(-vira*.5/(1+Math.abs(A.v)/7)-m.ang)*Math.min(1,9*dt))}
+ // ---- painel e farol ----
+ let km=+(localStorage.getItem('moto_km')||0),farol=localStorage.getItem('moto_farol')==='1',corF=+(localStorage.getItem('moto_cor')||-1),quando=0;
+ const cor=()=>CORES[corF>=0?corF%CORES.length:atual===1?1:0];
+ function acende(){const m=moto();for(const k in prontas)prontas[k].fz.g.visible=farol&&prontas[k]===m&&prontas[k].fora.visible;
+  if(!luz)return;if(!farol||!m||!m.fora.visible){luz.intensity=0;return}
+  const c=cor()[1],f=m.fz;f.mf.color.set(c);f.mc.color.set(c).lerp(new T.Color(0xffffff),.55);f.facho.color.set(c);luz.color.set(c);luz.intensity=3.4;
+  m.fora.updateMatrixWorld(true);m.corpo.localToWorld(luz.position.copy(f.pos).add(V(0,0,.08)));m.corpo.localToWorld(luz.target.position.copy(f.pos).add(V(0,-.9,6)))}
+ function painelAtualiza(){const m=moto();if(!m||!A.moto)return;const agora=performance.now();if(agora-quando<90)return;quando=agora;
+  const vm=AJ[atual-1].vmax/5,a=Math.abs(A.v)/vm,mar=Math.min(4,Math.floor(a)),giro=a<.06?.1+Math.random()*.012:lim(.22+.55*(a-mar)+ac*.12,0,1);
+  desenha(m.pn,A.v,giro,Math.abs(A.v)<.3?'N':A.v<0?'R':String(mar+1),km,farol,cor()[1])}
  // ---- piloto sentado ----
  function gira_(o,q){const w=o.getWorldQuaternion(Q()),p=o.parent.getWorldQuaternion(Q()).invert();o.quaternion.copy(p.multiply(q).multiply(w));andarilho.updateMatrixWorld(true)}
  function ik(a,b,c,alvo,polo){const H=a.getWorldPosition(V()),K_=b.getWorldPosition(V()),P=c.getWorldPosition(V()),l1=H.distanceTo(K_),l2=K_.distanceTo(P),d=alvo.clone().sub(H),L=Math.max(.12,Math.min(l1+l2-.003,d.length()));d.normalize();
@@ -1912,8 +2005,8 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
    for(const[l,k]of[['Left',sg],['Right',-sg]]){const dir=x=>x.applyQuaternion(q);
     ik(B(l+'UpLeg'),B(l+'Leg'),B(l+'Foot'),mundo(k*c.pe[0],c.pe[1]+.08,c.pe[2]),dir(V(k*.35,.5,1)));
     const f=B(l+'Foot');if(pesDe&&pesDe[l]){f.quaternion.copy(f.parent.getWorldQuaternion(Q()).invert().multiply(q.clone().multiply(pesDe[l])));andarilho.updateMatrixWorld(true)}
-    const mao=B(l+'Hand'),alvo=mundo(k*c.mao[0],c.mao[1],c.mao[2]);let qm=null;
-    if(maoGrip){const M=maoGrip.MAOS[l],D=q.clone().multiply(maoGrip.base(V(0,-.3,.954),V(0,-.954,-.3))).multiply(M.inv);qm=D.clone().multiply(M.rel);alvo.sub(M.pega.clone().applyQuaternion(D));maoGrip.fecha(l,true)}
+    const mao=B(l+'Hand'),gq=Q().setFromAxisAngle(m.eixoDir,m.ang),gp=V(k*c.mao[0],c.mao[1],c.mao[2]).sub(m.o).applyQuaternion(gq).add(m.o),alvo=mundo(gp.x,gp.y,gp.z);let qm=null;
+    if(maoGrip){const M=maoGrip.MAOS[l],D=q.clone().multiply(gq).multiply(maoGrip.base(V(0,-.3,.954),V(0,-.954,-.3))).multiply(M.inv);qm=D.clone().multiply(M.rel);alvo.sub(M.pega.clone().applyQuaternion(D));maoGrip.fecha(l,true)}
     ik(B(l+'Arm'),B(l+'ForeArm'),mao,alvo,dir(V(k*.8,-.5,-.3)));
     if(qm){mao.quaternion.copy(mao.parent.getWorldQuaternion(Q()).invert().multiply(qm));andarilho.updateMatrixWorld(true)}}}};
  // ---- botoes e galeria ----
@@ -1937,9 +2030,17 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  if(bSk)bSk.onclick=()=>{if(A.moto){const m=moto();sai();m.parada=false;m.fora.visible=false}bSk_()};
  function rotulo(){bt.textContent=A.moto?'Guardar moto':'Moto';const txt=A.moto?'Descer':perto()?'Subir':null;
   if(txt){if(bDesce.textContent!==txt)bDesce.textContent=txt;meu=true}else if(meu){meu=false;bDesce.textContent=pe?'Montar':'Descer'}}
+ const barra=document.createElement('div');barra.id='barraMoto';barra.style.cssText='position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 104px);display:none;gap:8px;align-items:center;z-index:7';
+ barra.innerHTML='<button id="bCorF" aria-label="Cor do farol" style="position:static;width:40px;height:40px;border-radius:20px;padding:0"></button><button id="bFarol" style="position:static;width:auto;height:40px;border-radius:20px;padding:0 14px">Farol</button>';document.body.appendChild(barra);
+ {const e=document.createElement('style');e.textContent='body.menu #barraMoto,body.foto #barraMoto,body.cel #barraMoto{visibility:hidden}';document.head.appendChild(e)}
+ const bF=barra.querySelector('#bFarol'),bC=barra.querySelector('#bCorF');
+ const pinta=()=>{bC.style.background=cor()[1];bC.style.display=farol?'block':'none';bF.textContent=farol?'Apagar farol':'Acender farol'};
+ const alterna=()=>{farol=!farol;try{localStorage.setItem('moto_farol',farol?'1':'0')}catch(e){}pinta();acende()};
+ bF.onclick=alterna;bC.onclick=()=>{corF=(CORES.indexOf(cor())+1)%CORES.length;try{localStorage.setItem('moto_cor',String(corF))}catch(e){}pinta();aviso('Farol '+CORES[corF][0].toLowerCase());acende()};
+ addEventListener('keydown',e=>{if(e.code==='KeyL'&&A.moto&&!e.repeat)alterna()});pinta();
  const render_=FX.render;
  FX.render=(vel_,dt)=>{if(A.moto&&(!pe||A.acao!=='skate')){const m=moto();A.moto=0;SK=voltaSK;m.fora.visible=false;m.parada=false;som(0,0);eixoP.position.set(0,.9,0);maoGrip&&(maoGrip.fecha('Left',false),maoGrip.fecha('Right',false))}
-  som(A.v,ac);rotulo();render_(vel_,dt)};
+  som(A.v,ac);rotulo();painelAtualiza();acende();barra.style.display=A.moto?'flex':'none';render_(vel_,dt)};
  window.__moto=()=>({atual,em:A.moto||0,x:+A.x.toFixed(2),z:+A.z.toFixed(2),v:+A.v.toFixed(2),mao:!!maoGrip})}
 // ===== modos de tela + teclado e mouse =====
 {const el_=id=>document.getElementById(id),corpoD=document.body;
