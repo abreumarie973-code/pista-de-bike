@@ -207,7 +207,7 @@ function normalDe(tex,forca){const c=tex.image,n=c.width,d=c.getContext('2d').ge
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const dx=(H(x-1,y)-H(x+1,y))*forca,dy=(H(x,y+1)-H(x,y-1))*forca,l=Math.hypot(dx,dy,1),i=(y*n+x)*4;s.data[i]=(dx/l*.5+.5)*255;s.data[i+1]=(dy/l*.5+.5)*255;s.data[i+2]=(1/l*.5+.5)*255;s.data[i+3]=255}
  k.putImageData(s,0,0);const t=new T.CanvasTexture(o);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.copy(tex.repeat);t.anisotropy=tex.anisotropy;return t}
 const altura=(k,n)=>{semente=11;k.fillStyle='#999';k.fillRect(0,0,n,n);manchas(k,n,90,'rgba(255,255,255,.16)',20,90);manchas(k,n,90,'rgba(0,0,0,.16)',20,90);
- graos(k,n,30000,['#b4b4b4','#808080','#a8a8a8','#8a8a8a'],1,3);graos(k,n,1400,['#3c3c3c'],2,5);
+ graos(k,n,26000,['#a3a3a3','#909090','#9e9e9e','#959595'],1,2);graos(k,n,160,['#707070'],1,3);
  k.strokeStyle='#333';k.lineWidth=2;for(let i=0;i<9;i++){let x=sorte()*n,y=sorte()*n;k.beginPath();k.moveTo(x,y);for(let p=0;p<14;p++){x+=sorte()*22-11;y+=sorte()*16-5;k.lineTo(x,y)}k.stroke()}
  for(const p of[0,n/2]){k.fillStyle='#777';k.fillRect(p-2,0,8,n);k.fillRect(0,p-2,n,8);k.fillStyle='#222';k.fillRect(p,0,4,n);k.fillRect(0,p,n,4)}};
 function desgaste(){const c=document.createElement('canvas');c.width=c.height=2048;const k=c.getContext('2d'),E=2048/52,px=x=>(x+26)*E,pz=z=>(z+24)*(2048/48);semente=31;
@@ -227,7 +227,9 @@ function desgaste(){const c=document.createElement('canvas');c.width=c.height=20
  for(const[x0,x1,z0,z1]of BLOCOS){for(let j=0;j<5;j++){const m=.08+j*.09;k.fillStyle='rgba(30,24,18,.07)';k.fillRect(px(x0-m),pz(z0-m),(x1-x0+2*m)*E,(z1-z0+2*m)*(2048/48))}}
  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy();return t}
 //FIM
-const concreto=pintura(1024,pedra('#a9a6a0',true),9,8),relevo=pintura(1024,altura,9,8,false),normalPiso=normalDe(relevo,3.2);
+const concreto=pintura(1024,pedra('#a9a6a0',true),9,8),relevo=pintura(1024,altura,9,8,false),normalPiso=normalDe(relevo,1.7);{const k=concreto.image.getContext('2d'),n=concreto.image.width;semente=77;k.lineCap='round';
+for(let i=0;i<14;i++){let x=sorte()*n,y=sorte()*n,a=sorte()*7;const passo=(x,y,a,q,w)=>{for(let p=0;p<q;p++){a+=sorte()*1.1-.55;const X=x+Math.cos(a)*14,Y=y+Math.sin(a)*14;k.strokeStyle='rgba(30,26,22,'+(.25+w*.14)+')';k.lineWidth=w;k.beginPath();k.moveTo(x,y);k.lineTo(X,Y);k.stroke();x=X;y=Y;if(w>1.4&&sorte()<.09)passo(x,y,a+(sorte()<.5?1.1:-1.1),5,1)}};passo(x,y,a,8+sorte()*16,2.2)}
+for(let i=0;i<60;i++){const x=sorte()*n,y=sorte()*n,r=14+sorte()*90,g=k.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,['rgba(40,34,26,.22)','rgba(70,55,35,.18)','rgba(20,20,22,.2)'][i%3]);g.addColorStop(1,'rgba(0,0,0,0)');k.fillStyle=g;k.fillRect(x-r,y-r,r*2,r*2)}concreto.needsUpdate=true}
 function piso(x0,x1,z0,z1,nx,cor){
  const g=new T.PlaneGeometry(x1-x0,z1-z0,nx,1);g.rotateX(-Math.PI/2);g.translate((x0+x1)/2,0,(z0+z1)/2);
  const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,(Math.abs(p.getX(i))>25?0:alt(p.getX(i),p.getZ(i)))+.001);
@@ -2066,11 +2068,11 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   const g=new T.Group();for(const f of d.farol){const a=new T.Sprite(mf),b=new T.Sprite(mc);a.position.set(f[0],f[1],f[2]+.01);a.scale.set(d.farol.length>1?.17:.25,d.farol.length>1?.11:.17,1);b.position.copy(a.position);b.position.z+=.03;b.scale.set(.06,.045,1);g.add(a,b)}
   const f0=d.farol[0],cone=new T.Mesh(new T.CylinderGeometry(.06,1.05,4.2,24,1,true),facho);cone.rotation.x=-Math.PI/2+.1;cone.position.set(0,f0[1]-.21,f0[2]+2.09);g.add(cone);
   g.visible=false;corpo.add(g);return{g,mf,mc,facho,pos:V(0,f0[1],f0[2])}}
- function monta(d){const tex=(b,cor)=>{const t=new T.TextureLoader().load('data:image/jpeg;base64,'+b);t.flipY=false;t.anisotropy=4;if(cor)t.encoding=T.sRGBEncoding;return t};
-  const mr=tex(d.m,false),mt=new T.MeshStandardMaterial({map:tex(d.a,true),roughnessMap:mr,metalnessMap:mr,roughness:1,metalness:.55,envMapIntensity:.7,side:T.DoubleSide});
+ function monta(d){const tex=(b,cor)=>{const t=new T.TextureLoader().load('data:image/jpeg;base64,'+b);t.flipY=false;t.anisotropy=8;if(cor)t.encoding=T.sRGBEncoding;return t};
+  const mr=tex(d.m,false),mt=new T.MeshStandardMaterial({map:tex(d.a,true),roughnessMap:mr,metalnessMap:mr,roughness:1,metalness:d.i32?.85:.55,envMapIntensity:d.i32?1.15:.7,side:T.DoubleSide});
   const g=new T.BufferGeometry(),P0=f32(d.p,Int16Array,8000),N0=f32(d.n,Int8Array,127),W=new Uint8Array(bytes(d.w));
   g.setAttribute('position',new T.BufferAttribute(P0.slice(),3));g.setAttribute('normal',new T.BufferAttribute(N0.slice(),3));g.setAttribute('uv',new T.BufferAttribute(f32(d.u,Uint16Array,65535),2));
-  g.setIndex(new T.BufferAttribute(new Uint16Array(bytes(d.i)),1));g.computeBoundingSphere();
+  g.setIndex(new T.BufferAttribute(new (d.i32?Uint32Array:Uint16Array)(bytes(d.i)),1));g.computeBoundingSphere();
   const malha=new T.Mesh(g,mt);malha.castShadow=malha.receiveShadow=true;malha.frustumCulled=false;
   // fora: posicao e direcao; deita: inclinacao na curva; pivo: empina em volta da roda de tras
   const fora=new T.Group(),deita=new T.Group(),pivo=new T.Group(),corpo=new T.Group(),zt=d.c[1][2];
@@ -2084,7 +2086,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   const pinca=new T.Mesh(new T.BoxGeometry(.028,d.c[0][1]*.3,.055),materiais().pinca);pinca.position.fromArray(d.c[0]).sub(o);pinca.position.x=wf+.026;pinca.position.z-=d.c[0][1]*.4;pinca.position.y+=.02;dir.add(pinca);
   // tubos do garfo ate o eixo (fecham o vao onde o pneu antigo foi tirado)
   for(const x of[-wf-.028,wf+.028]){const a=V(x,d.c[0][1],d.c[0][2]).sub(o),L=d.c[0][1]*1.15,t=new T.Mesh(new T.CylinderGeometry(.021,.023,L,12),materiais().aro);t.quaternion.setFromUnitVectors(V(0,1,0),eixoDir);t.position.copy(a).addScaledVector(eixoDir,L/2);t.castShadow=true;dir.add(t)}
-  const pn=painel();pn.g.position.fromArray(d.painel);corpo.add(pn.g);pn.g.lookAt(V().fromArray(d.olho));desenha(pn,null);
+  const pn=painel();pn.g.scale.setScalar(.68);pn.g.position.fromArray(d.painel);corpo.add(pn.g);pn.g.lookAt(V().fromArray(d.olho));desenha(pn,null);
   const fz=lampadas(d,corpo);
   const move=[];for(let i=0;i<W.length;i++)if(W[i])move.push(i);
   fora.visible=false;S.add(fora);
@@ -2854,6 +2856,27 @@ FX.render=(vel_,dt)=>{cd.classList.toggle('noskate',!!(pe&&A.acao==='skate'&&!A.
   if(in_!==estava){estava=in_;telhado.visible=!in_;forro.visible=in_}
   if(!in_||foto||C.position.y<=2.75){render_(vel_,dt);return}
   guarda.copy(C.position);C.position.y=2.75;render_(vel_,dt);C.position.copy(guarda)}}
+// ===== grafites nos muros =====
+{let sm=91;const s=()=>(sm=(sm*16807)%2147483647)/2147483647;
+ const arte=(frase,paleta)=>{const c=document.createElement('canvas');c.width=1024;c.height=384;const k=c.getContext('2d'),cor=()=>paleta[Math.floor(s()*paleta.length)];
+  k.fillStyle=paleta[0];k.fillRect(0,0,1024,384);
+  for(let i=0;i<46;i++){const x=s()*1024,y=s()*384,r=30+s()*150,a=s()*7;k.fillStyle=cor();k.globalAlpha=.55+s()*.45;k.beginPath();k.moveTo(x,y);k.quadraticCurveTo(x+Math.cos(a)*r,y+Math.sin(a)*r,x+Math.cos(a+.5)*r*1.7,y+Math.sin(a+.5)*r*1.7);k.quadraticCurveTo(x+Math.cos(a+1.3)*r*.7,y+Math.sin(a+1.3)*r*.7,x,y);k.fill();if(i%3===0){k.globalAlpha=.9;k.strokeStyle=i%2?'#fff':'#12101a';k.lineWidth=2+s()*4;k.stroke()}}
+  // olho grande
+  k.globalAlpha=1;const ox=s()<.5?150:870,oy=170;for(const[r,f]of[[1,'#12101a'],[.86,'#f1ece0'],[.5,paleta[2]],[.26,'#12101a']]){k.fillStyle=f;k.beginPath();k.ellipse(ox,oy,120*r,(r>.6?70:100)*r,0,0,7);k.fill()}k.fillStyle='#fff';k.beginPath();k.arc(ox-16,oy-18,10,0,7);k.fill();
+  k.save();k.translate(ox<500?640:390,210);k.rotate(-.05);k.font='italic 900 '+(frase.length>8?100:140)+'px Impact,system-ui';k.textAlign='center';k.textBaseline='middle';k.lineJoin='round';
+  k.fillStyle='#12101a';k.fillText(frase,12,12);k.strokeStyle='#12101a';k.lineWidth=26;k.strokeText(frase,0,0);k.strokeStyle='#fff';k.lineWidth=11;k.strokeText(frase,0,0);
+  const g=k.createLinearGradient(0,-60,0,60);g.addColorStop(0,paleta[3]);g.addColorStop(1,paleta[1]);k.fillStyle=g;k.fillText(frase,0,0);k.restore();
+  for(let i=0;i<60;i++){const x=s()*1024,y=s()*300;k.fillStyle=cor();k.fillRect(x,y,2+s()*4,12+s()*70)}
+  for(let i=0;i<5000;i++){k.fillStyle=s()<.5?'rgba(20,16,12,.18)':'rgba(255,255,255,.1)';k.fillRect(s()*1024,s()*384,2,2)}
+  const b=k.createLinearGradient(0,290,0,384);b.addColorStop(0,'rgba(40,30,20,0)');b.addColorStop(1,'rgba(40,30,20,.55)');k.fillStyle=b;k.fillRect(0,290,1024,94);
+  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=8;return new T.MeshStandardMaterial({map:t,roughness:.92,envMapIntensity:.25,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
+ const M=[arte('SÓ GRAU',['#14506b','#d7263d','#19b4a5','#ffd23f','#5a2d82','#0c2233']),arte('FAVELA',['#3b1f5e','#f26b1d','#2e86ab','#ffd23f','#d81e5b','#1b1230']),
+  arte('LIBERDADE',['#0f3d2e','#f4a259','#8cb369','#f4e285','#bc4b51','#10231c']),arte('PISTA',['#5c1a1a','#1c7ed6','#f08c00','#ffe066','#0b7285','#2b0f0f'])];
+ let n=0;const poe=(x,y,z,l,a,ry)=>{const o=new T.Mesh(new T.PlaneGeometry(l,a),M[n++%M.length]);o.position.set(x,y+a/2,z);o.rotation.y=ry;o.receiveShadow=true;S.add(o)};
+ // minha casa: laterais e fundo
+ poe(-10.17,0,32.6,6.6,2.7,-Math.PI/2);poe(-10.17,0,39.6,6.6,2.7,-Math.PI/2);poe(10.17,0,32.6,6.6,2.7,Math.PI/2);poe(10.17,0,39.6,6.6,2.7,Math.PI/2);poe(-5,0,43.17,9,2.7,0);
+ // casas de frente pra praca
+ for(const c of CASAS)if(c.x0<35.5){const l=Math.min(9,c.z1-c.z0-.4);if(l>2.5)poe(c.x0-.175,morro(c.x0),(c.z0+c.z1)/2,l,2.5,-Math.PI/2)}}
 // ===== modos de tela + teclado e mouse =====
 {const el_=id=>document.getElementById(id),corpoD=document.body;
 const est=document.createElement('style');est.textContent=`
