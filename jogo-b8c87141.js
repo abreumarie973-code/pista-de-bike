@@ -567,20 +567,22 @@ let pedido='',mesaT=0;
 const olharBike=criaOlhar(()=>modelo||new T.Group(),()=>corpo),olharPe=criaOlhar(()=>andarilho,()=>andarilho);
 // joystick de manobras: puxe na direcao da manobra
 const NA_BIKE=[['Mortal','m','f'],['Mesa','m','t'],['Freio','k','b'],['Grau','k','m'],['Guidão 360','m','g']],
-      A_MOTO=[['Grau','k','m'],['Na chapa','k','h'],['Freio','k','b']],A_CARRO=[['Freio','k','b']],A_SK=[['Kickflip','p','k'],['Shove-it','p','s'],['Heelflip','p','h'],['360 Flip','p','t']],
+      A_MOTO=[['Grau','k','m'],['Na chapa','k','h'],['Freio','k','b']],A_CARRO=[['Freio','k','b']],A_GRAU=[['Grau','k','m'],['Cintura','t','cin'],['Em pé','t','pe'],['Na chapa','k','h'],['Mão no chão','t','mao'],['Esqui','t','esq'],['Sem mãos','t','sem'],['De lado','t','lad']],A_SK=[['Kickflip','p','k'],['Shove-it','p','s'],['Heelflip','p','h'],['360 Flip','p','t']],
       A_PE=[['Mortal frente','p','fr'],['Deslizar','p','es'],['Mortal trás','p','tr'],['Rolar','p','r']];
 const mj=document.getElementById('mj'),mp=document.getElementById('mp'),rot=document.getElementById('rot');let dedoM=null,ultima=-1,opcoes=NA_BIKE;
-function solta(){K.m=K.b=K.h=false}
+function solta(){K.m=K.b=K.h=false;K.t=''}
 function escolhe(e){const r=mj.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dy),n=opcoes.length;
  const q=Math.min(1,22/Math.max(d,1));mp.style.transform=`translate(${dx*q}px,${dy*q}px)`;
  const s=d<20?-1:(Math.round(Math.atan2(dx,-dy)/(2*Math.PI/n))+n)%n;
  [...rot.children].forEach((o,i)=>o.classList.toggle('sel',i===s));
- if(s===ultima)return;ultima=s;solta();if(s<0)return;const[,tipo_,c]=opcoes[s];
- if(tipo_==='k')K[c]=true;else if(tipo_==='m')pedido=c;else pedidoPe=c}
+ if(s===ultima)return;ultima=s;solta();if(s<0){if(opcoes===A_GRAU)K.m=true;return}const[,tipo_,c]=opcoes[s];
+ if(tipo_==='k')K[c]=true;else if(tipo_==='t')K.t=c;else if(tipo_==='m')pedido=c;else pedidoPe=c}
 mj.onpointerdown=e=>{e.preventDefault();if(dedoM!==null)return;dedoM=e.pointerId;try{mj.setPointerCapture(dedoM)}catch(_){}
- opcoes=document.body.classList.contains('ape')?(A.moto?(window.__carro?A_CARRO:A_MOTO):A.acao==='skate'?A_SK:A_PE):NA_BIKE;ultima=-1;rot.textContent='';
- opcoes.forEach(([nome],i)=>{const a=i*2*Math.PI/opcoes.length,o=document.createElement('span');o.textContent=nome.replace('- ','-\u200b');o.style.left=Math.sin(a)*(opcoes.length>4?78:72)+'px';o.style.top=-Math.cos(a)*(opcoes.length>4?72:64)+'px';rot.appendChild(o)});
+ opcoes=document.body.classList.contains('ape')?(A.moto?(window.__carro?A_CARRO:A_MOTO):A.acao==='skate'?A_SK:A_PE):NA_BIKE;ultima=-1;anel();
  mj.classList.add('on');escolhe(e)};
+function anel(){rot.textContent='';const oito=opcoes.length>6;rot.classList.toggle('oito',oito);opcoes.forEach(([nome],i)=>{const a=i*2*Math.PI/opcoes.length,o=document.createElement('span');o.textContent=nome.replace('- ','-\u200b');o.style.left=(oito?[0,66,80,66,0,-66,-80,-66][i]:Math.sin(a)*(opcoes.length>4?78:72))+'px';o.style.top=(oito?[-106,-78,-24,28,52,28,-24,-78][i]:-Math.cos(a)*(opcoes.length>4?72:64))+'px';rot.appendChild(o)})}
+// levantou a roda: o mesmo controle vira a roda de manobras de grau
+window.__anelGrau=()=>{if(dedoM===null||opcoes!==A_MOTO||!(K.m||K.h))return;const h=K.h;opcoes=A_GRAU;ultima=h?3:0;anel();[...rot.children].forEach((o,i)=>o.classList.toggle('sel',i===ultima))};
 mj.onpointermove=e=>{if(e.pointerId===dedoM)escolhe(e)};
 mj.onpointerup=mj.onpointercancel=mj.onlostpointercapture=e=>{if(e.pointerId!==dedoM)return;dedoM=null;ultima=-1;solta();mj.classList.remove('on');mp.style.transform=''};
 for(const b of document.querySelectorAll('button[data-m]'))b.onclick=()=>{pedido=b.dataset.m;lista.style.display='none'};
@@ -2279,7 +2281,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  // ---- estado ----
  let ang=0,lado=0,subida=0,emp=0,tempoEmp=0,deitado=0,ac=0,pesDe=null;
  const moto=()=>prontas[atual];
- function sai(cai){const m=moto();if(!A.moto||!m)return;A.moto=0;window.__carro=false;desenha(m.pn,null);try{localStorage.setItem('moto_km',km.toFixed(2))}catch(e){}if(A.acao==='skate')A.acao='';SK=voltaSK;K.h=K.c=false;som(0,0);
+ function sai(cai){const m=moto();if(!A.moto||!m)return;tk='';tw=0;feitas.clear();K.t='';A.moto=0;window.__carro=false;desenha(m.pn,null);try{localStorage.setItem('moto_km',km.toFixed(2))}catch(e){}if(A.acao==='skate')A.acao='';SK=voltaSK;K.h=K.c=false;som(0,0);
   maoGrip&&(maoGrip.fecha('Left',false),maoGrip.fecha('Right',false));eixoP.position.set(0,.9,0);andarilho.rotation.set(0,A.h,0);
   m.parada=true;m.deita.rotation.z=0;empina(m.pivo,m,0);m.fora.position.set(A.x,alt(A.x,A.z),A.z);m.fora.rotation.set(-ang,A.h,lado);muda(atual,A.x,A.z,A.h);estaciona(atual);
   // desce pelo lado esquerdo
@@ -2308,13 +2310,17 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  const empina=(pivo,m,e)=>{const r=m.carro?0:m.raios[1];pivo.rotation.x=-e;pivo.position.y=r*(1-Math.cos(e));pivo.position.z=m.zt+r*Math.sin(e)};
  const limite=n=>{const m=prontas[n];if(!m||m.carro)return null;if(m.lim)return m.lim;const p=m.malhaG.attributes.position.array,r=m.raios[1],zt=m.zt;let b=9,q=null;for(let i=0;i<p.length;i+=3){const dz=p[i+2]-zt,dy=p[i+1]-r;if(dz>-.12||Math.abs(p[i])>.24)continue;const h=Math.hypot(dy,dz);if(h<r+.03)continue;const t=Math.atan2(dz,dy)+Math.acos(-r/h);if(t>.5&&t<b){b=t;q=i}}
   if(q===null){let h=-9;for(let i=0;i<p.length;i+=3)if(p[i+2]<zt-.05&&p[i+1]>r&&Math.abs(p[i])<.12){const s=-(p[i+2]-zt)*.98+(p[i+1]-r)*.1;if(s>h){h=s;q=i}}b=1.55}return m.lim={t:Math.min(1.62,b),x:p[q]*.4,y:p[q+1],z:p[q+2]}};
+ // ---- manobras em cima da moto: quadril, tronco, pes e maos saem do lugar e voltam ----
+ // e: angulo que a manobra pede (h = na chapa) ; o resto sao alvos no corpo da moto ou no chao
+ const TRK={cin:{n:'Cintura',e:.78},pe:{n:'Em pé no banco',e:.50},mao:{n:'Mão no chão',h:1},esq:{n:'Esqui',h:1},sem:{n:'Sem as mãos',e:.84},lad:{n:'De lado',e:.70}};
+ const MAOS_=[[-.023,-.172,-.336,-1.1,.626,1.118,-.093],[-.042,-.229,-.173,.05,.808,.084,.55]];let MAO=MAOS_[0];const erroM={};let tk='',tw=0,tt=0,feitas=new Set(),tkT=0;const mano=(q,dt)=>{tt+=dt;if(q!==tk){tw=Math.max(0,tw-dt*5);if(tw<=0){tk=q;tkT=0;if(q==='mao'){const l=limite(atual);MAO=MAOS_[l&&l.t>1.42?1:0]}}}else tw=Math.min(1,tw+dt*3.6);if(tk&&tk===q&&tw>.95){tkT+=dt;if(tkT>.45)feitas.add(tk)}};
  let chapa=false,tChapa=0,corta=false,acA=0,estoura=0,grauT=0;
  // ---- fisica ----
  const BIT=.78;
  function passo(dt){const m=moto(),c=AJ[atual-1];pedidoPe='';
   const vira=Math.abs(J.x)>.12?Math.sign(J.x)*Math.min(1,(Math.abs(J.x)-.06)*1.45):0,fx=Math.sin(A.h),fz=Math.cos(A.h);
   if(!A.ar){
-   ac=J.y>.15&&!K.b?J.y:(K.m||K.h?.8:0);corta=!!K.c&&!K.b;if(acA>.6&&ac<.15&&A.v>c.vmax*.55&&!corta&&Math.random()<.7)estoura=1+Math.floor(Math.random()*3);acA=ac;
+   ac=J.y>.15&&!K.b?J.y:(K.m||K.h||K.t?.8:0);corta=!!K.c&&!K.b;if(acA>.6&&ac<.15&&A.v>c.vmax*.55&&!corta&&Math.random()<.7)estoura=1+Math.floor(Math.random()*3);acA=ac;
    if(ac&&A.v<c.vmax*(chapa?.72:1))A.v+=c.acel*(corta?.45:1)*ac*(1-Math.max(0,A.v)/(c.vmax*1.15))*dt;
    else if(J.y<-.3){if(A.v>.4)A.v=Math.max(0,A.v-19*dt);else A.v=Math.max(c.carro?-8:-5.5,Math.min(A.v,-1)-(c.carro?9:7.5)*-J.y*dt)}
    // curva fechada segura um pouco a velocidade, senao a moto passa reto
@@ -2326,11 +2332,11 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
    if(K.j){K.j=false;if(A.v>2.5&&!c.carro){A.ar=true;A.vy=3.2+Math.max(0,subida)*.4}}}
   else{ac=0;corta=!!K.c;K.j=false;A.h-=vira*.8*dt;deitado*=1-2*dt}
   // grau
-  const quer=(K.m||K.h)&&!A.ar&&A.v>1&&!c.carro,lm=quer&&K.h?limite(atual):null;grauT+=dt;chapa=false;
+  const quer=(K.m||K.h||!!K.t)&&!A.ar&&A.v>1&&!c.carro,tr_=quer&&K.t?TRK[K.t]:null,lm=quer&&(K.h||tr_&&tr_.h)?limite(atual):null;mano(tr_&&emp>(tr_.h?1:.4)?K.t:'',dt);grauT+=dt;chapa=false;
   if(lm){const f=lim((lm.t+.12-emp)*2.6,.25,2.2);emp=Math.min(lm.t,emp+f*dt);if(emp>lm.t-.02){chapa=true;emp=lm.t-Math.abs(Math.sin(grauT*31)*Math.sin(grauT*17))*.014*Math.min(1,A.v/8);A.v-=Math.min(A.v,1.1*dt)}}
-  else emp+=((quer?.62+Math.sin(grauT*3.1)*.035+Math.sin(grauT*7.3)*.012:0)-emp)*Math.min(1,(quer?4:emp>.8?3.4:7)*dt);
+  else emp+=((quer?(tr_?tr_.e:.62)+Math.sin(grauT*3.1)*.035+Math.sin(grauT*7.3)*.012:0)-emp)*Math.min(1,(quer?4:emp>.8?3.4:7)*dt);
   if(chapa){tChapa+=dt;if(tChapa>.05&&Math.random()<dt*1.6)estoura=1}
-  if(quer&&emp>.35)tempoEmp+=dt;else if(tempoEmp>0){if(tempoEmp>.7){const p=Math.round(tempoEmp*100+tChapa*250);pts+=p;aviso((tChapa>.4?'Na chapa! +':'Grau! +')+p)}tempoEmp=tChapa=0}
+  if(quer&&emp>.42)window.__anelGrau&&window.__anelGrau();if(quer&&emp>.35)tempoEmp+=dt;else if(tempoEmp>0){if(tempoEmp>.7){const p=Math.round(tempoEmp*100+tChapa*250)+feitas.size*150*Math.max(1,feitas.size-1),u_=[...feitas].pop();pts+=p;aviso((u_?TRK[u_].n+(feitas.size>1?' e mais '+(feitas.size-1):''):tChapa>.4?'Na chapa':'Grau')+'! +'+p)}tempoEmp=tChapa=0;feitas.clear()}
   const s=Math.sign(A.v)||1,m2=m.eixo/2;let nx=dentroX(A.x+fx*A.v*dt),nz=dentroZ(A.z+fz*A.v*dt);
   let h1=alt(nx+fx*s*(m2+.3),nz+fz*s*(m2+.3)),h0=alt(nx+fx*s*(m2+.15),nz+fz*s*(m2+.15));
   if(c.carro){for(const l of[-.85,0,.85]){const a1=alt(nx+fx*s*2.25+fz*l,nz+fz*s*2.25-fx*l),a0=alt(nx+fx*s*2.05+fz*l,nz+fz*s*2.05-fx*l);if(a1-A.y>.3&&a1-a0>.22){h1=a1;h0=a0}}}
@@ -2364,20 +2370,32 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
   gira_(a,Q().setFromUnitVectors(K_.sub(H).normalize(),meio.clone().sub(H).normalize()));
   const K2=b.getWorldPosition(V()),P2=c.getWorldPosition(V());gira_(b,Q().setFromUnitVectors(P2.sub(K2).normalize(),ponta.sub(K2).normalize()))}
  const MOTO={passo,sai:()=>sai(),inclina:0,prancha:null,
-  raiz(){const m=moto();m.fora.position.set(A.x,A.y,A.z);m.fora.rotation.set(-ang,A.h,lado);m.deita.rotation.z=deitado;empina(m.pivo,m,emp);m.fora.updateMatrixWorld(true);
+  raiz(){const m=moto();m.fora.position.set(A.x,A.y,A.z);m.fora.rotation.set(-ang,A.h,lado);m.deita.rotation.z=deitado-(tk==='mao'?MAO[6]*tw:0);empina(m.pivo,m,emp);m.fora.updateMatrixWorld(true);
    andarilho.position.setFromMatrixPosition(m.corpo.matrixWorld);m.corpo.getWorldQuaternion(andarilho.quaternion)},
   pose(){const t=AJ[atual-1].tronco+lim(Math.abs(A.v)/40,0,.18)-Math.min(emp,.62)*.25+Math.max(0,emp-.62)*.30+A.agacha*.3;
    return{tronco:t,q:[-1.4,-1.4],j:[1.5,1.5],p:[0,0],om:[-.7,-.7],cot:[-.5,-.5],ab:[.2,.2],quadril:[.14,.14]}},
-  pes(){const m=moto(),c=AJ[atual-1],B=n=>andarilho.getObjectByName(n),q=m.corpo.getWorldQuaternion(Q()),mundo=(x,y,z)=>m.corpo.localToWorld(V(x,y,z));
-   eixoP.position.set(0,.9,0);eixoP.rotation.set(0,0,0);andarilho.updateMatrixWorld(true);const hips=B('Hips');if(!hips)return;
-   const X0=c.x0||0,d=V(X0,c.banco[0]+.1,c.banco[1]).sub(andarilho.worldToLocal(hips.getWorldPosition(V())));eixoP.position.add(d);andarilho.updateMatrixWorld(true);
+  pes(){const quadril_=(X0,c,w,sn,cs,deFora)=>{const b=V(X0,c.banco[0]+.1,c.banco[1]);if(!w)return b;const h=b.clone();if(tk==='cin')h.add(V(.15*sn,.10+.05*Math.abs(cs),.05*cs));else if(tk==='pe')h.add(V(.02*sn,.68+.02*cs,.02));else if(tk==='mao')h.add(V(MAO[0],MAO[1],MAO[2]));else if(tk==='esq')h.copy(deFora(.02*sn,.74+.02*cs,c.banco[1]-1.06));else if(tk==='sem')h.add(V(.03*sn,.02,.04));else if(tk==='lad')h.add(V(.17,.03,0));return b.lerp(h,w)};const m=moto(),c=AJ[atual-1],B=n=>andarilho.getObjectByName(n),q=m.corpo.getWorldQuaternion(Q()),mundo=(x,y,z)=>m.corpo.localToWorld(V(x,y,z));
+   const w=tk&&tw>0?tw*tw*(3-2*tw):0,sn=Math.sin(tt*6.6),cs=Math.cos(tt*6.6),deFora=(x,y,z)=>andarilho.worldToLocal(m.fora.localToWorld(V(x,y,z))),RT={cin:[.10,.34*sn,-.30*sn],pe:[emp*.92+.04*sn,.10*Math.sin(tt*2.3),.09*Math.sin(tt*3.1)],mao:[MAO[3],MAO[4],MAO[5]],esq:[emp-.06,.05*sn,.05*sn],sem:[.10+.05*sn,.16*Math.sin(tt*2.2),.12*Math.sin(tt*3)],lad:[.05,.42,-.16]}[tk]||[0,0,0];
+   eixoP.position.set(0,.9,0);eixoP.rotation.set(RT[0]*w,RT[1]*w,RT[2]*w);andarilho.updateMatrixWorld(true);const hips=B('Hips');if(!hips)return;
+   const X0=c.x0||0,d=quadril_(X0,c,w,sn,cs,deFora).sub(andarilho.worldToLocal(hips.getWorldPosition(V())));eixoP.position.add(d);andarilho.updateMatrixWorld(true);
    const sg=Math.sign(andarilho.worldToLocal(B('LeftUpLeg').getWorldPosition(V())).x)||1;
    for(const[l,k]of[['Left',sg],['Right',-sg]]){const dir=x=>x.applyQuaternion(q);
-    ik(B(l+'UpLeg'),B(l+'Leg'),B(l+'Foot'),mundo(X0+k*c.pe[0],c.pe[1]+.08,c.pe[2]),dir(V(k*.35,.5,1)));
-    const f=B(l+'Foot');if(pesDe&&pesDe[l]){f.quaternion.copy(f.parent.getWorldQuaternion(Q()).invert().multiply(q.clone().multiply(pesDe[l])));andarilho.updateMatrixWorld(true)}
+    let pa=mundo(X0+k*c.pe[0],c.pe[1]+.08,c.pe[2]),joe=dir(V(k*.35,.5,1));
+    if(w&&tk==='pe'){pa.lerp(mundo(X0+k*.10,c.banco[0]+.075,c.banco[1]-.02+k*.07),w);joe=dir(V(k*.55,.4,1))}
+    else if(w&&tk==='esq'){const g_=m.fora.localToWorld(V(k*.19,0,c.banco[1]-1.00+k*.10));g_.y=alt(g_.x,g_.z)+.085;pa.lerp(g_,w);joe=V(k*.25,.1,1).applyQuaternion(m.fora.getWorldQuaternion(Q()))}
+    else if(w&&tk==='lad'&&k<0){const arco=Math.sin(w*Math.PI);pa.lerp(mundo(X0+c.pe[0]+.10,c.pe[1]+.16,c.pe[2]+.16),w).add(dir(V(0,.42*arco,-.10*arco)));joe=dir(V(.7,.7,.9))}
+    ik(B(l+'UpLeg'),B(l+'Leg'),B(l+'Foot'),pa,joe);
+    const f=B(l+'Foot');if(pesDe&&pesDe[l]){const qf=w&&tk==='esq'?q.clone().slerp(m.fora.getWorldQuaternion(Q()),w):q.clone();f.quaternion.copy(f.parent.getWorldQuaternion(Q()).invert().multiply(qf.multiply(pesDe[l])));andarilho.updateMatrixWorld(true)}
     const mao=B(l+'Hand'),gq=Q().setFromAxisAngle(m.eixoDir,m.carro?0:m.ang),gp=V(X0+k*c.mao[0],c.mao[1],c.mao[2]).sub(m.o).applyQuaternion(gq).add(m.o),alvo=mundo(gp.x,gp.y,gp.z);let qm=null;
     if(maoGrip){const M=maoGrip.MAOS[l],D=q.clone().multiply(gq).multiply(maoGrip.base(V(0,-.3,.954),V(0,-.954,-.3))).multiply(M.inv);qm=D.clone().multiply(M.rel);alvo.sub(M.pega.clone().applyQuaternion(D));}
-    ik(B(l+'Arm'),B(l+'ForeArm'),mao,alvo,dir(V(k*.8,-.5,-.3)));
+    // mao solta: no chao, aberta no ar, ou equilibrando em pe
+    const livre=w&&(tk==='sem'||tk==='pe'||tk==='mao'&&k>0)?w:0;let po=dir(V(k*.8,-.5,-.3)),dedo=null,palma=null;
+    if(livre){const om=B(l+'Arm').getWorldPosition(V()),F=V(0,0,1).applyQuaternion(m.fora.getWorldQuaternion(Q())),L_=V(k,0,0).applyQuaternion(m.fora.getWorldQuaternion(Q()));let q1;
+     if(tk==='mao'){q1=om.clone().addScaledVector(L_,.16).addScaledVector(F,-.05+.03*sn);q1.y=alt(q1.x,q1.z)+.035;dedo=F.clone().multiplyScalar(-.8).addScaledVector(L_,.55);palma=V(0,-1,0);po=L_.clone().addScaledVector(F,-.4)}
+     else{const s_=tk==='pe'?.75:1;q1=om.clone().addScaledVector(L_,.50).addScaledVector(F,.10*Math.sin(tt*2.6+k)).add(V(0,.10*s_+.13*Math.sin(tt*3.3+k*1.4),0));dedo=q1.clone().sub(om).normalize();palma=V(0,-1,0).addScaledVector(F,.35);po=V(0,-1,0).addScaledVector(F,-.4)}
+     alvo.lerp(q1,livre)}
+    ik(B(l+'Arm'),B(l+'ForeArm'),mao,alvo,po);erroM[l]=mao.getWorldPosition(V()).distanceTo(alvo);
+    if(livre>.45){POSE.mostra(l,mao,dedo,palma,'aberta');continue}
     if(qm){mao.quaternion.copy(mao.parent.getWorldQuaternion(Q()).invert().multiply(qm));andarilho.updateMatrixWorld(true);const g_=q.clone().multiply(gq);POSE.mostra(l,mao,V(0,-.3,.954).applyQuaternion(g_),V(0,-.954,-.3).applyQuaternion(g_),'punho')}}}};
  // ---- botoes e galeria ----
  const bt=document.createElement('button');bt.id='bMoto';bt.textContent='Veículos';bt.style.cssText='position:fixed;right:14px;top:calc(env(safe-area-inset-top,0px) + 344px);width:auto;height:40px;border-radius:20px;padding:0 14px;z-index:8';
@@ -2446,8 +2464,8 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
    if(!l.length)Object.assign(b,{x:mx*.86,y0:c.banco[0]+.48,y1:c.banco[0]+.85,z0:c.banco[1]-.4,z1:c.banco[1]+.6});m.jan={l,b,on:false}}
   const J_=m.jan;if(J_.on!==!!abre){J_.on=!!abre;const g=m.malhaG,ix=g.index.array;for(const[i,a,d,e]of J_.l){if(abre)ix[i]=ix[i+1]=ix[i+2]=a;else{ix[i]=a;ix[i+1]=d;ix[i+2]=e}}g.index.needsUpdate=true}return J_.b};
  const bG=document.createElement('button');bG.id='bGiro';bG.setAttribute('aria-label','Cortar giro');bG.innerHTML='<svg viewBox="0 0 24 24"><path d="M4.5 17.5a8.5 8.5 0 1 1 15 0M12 13.5l4.6-4.4"/><circle cx="12" cy="13.8" r="1.7" class="c"/></svg><i>Giro</i>';document.getElementById('d').appendChild(bG);
- {const e=document.createElement('style');e.textContent='#d.pad>#bGiro{right:92px;bottom:0;width:64px;height:64px;display:none}body.namoto #d.pad>#bGiro{display:flex}';document.head.appendChild(e);const p=v=>e_=>{e_.preventDefault();e_.stopPropagation();K.c=v;bG.classList.toggle('on',v)};bG.onpointerdown=e_=>{try{bG.setPointerCapture(e_.pointerId)}catch(_){}p(true)(e_)};bG.onpointerup=bG.onpointercancel=bG.onlostpointercapture=p(false);for(const[ev,v]of[['keydown',true],['keyup',false]])addEventListener(ev,e_=>{if(!A.moto||/INPUT|TEXTAREA/.test((e_.target||{}).tagName||''))return;if(e_.code==='KeyG')K.c=v;if(e_.code==='KeyH')K.h=v})}
- const gE={n:0,corpo:null,f:V()};window.__motoApi={limite,empina:(n,c,e)=>{const m=prontas[n];if(m)empina(c.pivo,m,e);else c.pivo.rotation.x=-e},corta:()=>!!(A.moto&&corta),grau:()=>{const m=A.moto&&prontas[A.moto];if(!m)return null;gE.n=+A.moto;gE.corpo=m.corpo;gE.v=Math.abs(A.v);gE.f.set(Math.sin(A.h),0,Math.cos(A.h));gE.corta=corta;gE.chapa=chapa;gE.emp=emp;gE.estoura=estoura;estoura=0;return gE},bancoDe:n=>AJ[n-1].banco,todas:()=>prontas,vulto,janela,dirigindo:()=>A.moto&&prontas[A.moto]?{m:prontas[A.moto],c:AJ[A.moto-1],n:+A.moto}:null,sai,total:NOMES.length,copia:(n,cb)=>carrega(n,m=>{usos[n]=(usos[n]||0)+1;cb(m.copia(()=>{usos[n]=Math.max(0,usos[n]-1)}))}),estado:()=>{const m=A.moto&&prontas[A.moto];return m?{n:A.moto,fora:m.fora,deita:m.deita.rotation.z,pivo:m.pivo.rotation.x,ang:m.ang,roda:m.rodas[0].rotation.x,farol}:null},poeVaga:(n,x_,z_,h_)=>{if(VAGAS0[n-1]&&A.moto!==n)muda(n,x_,z_,h_,true)},vagas:()=>vaga.map((v,i)=>v&&[i+1,...v]).filter((v,i)=>v&&(v[1]!==VAGAS0[i][0]||v[2]!==VAGAS0[i][1])),carregadas:()=>Object.keys(prontas).map(Number),casas:VAGAS0,paradas:()=>Object.values(prontas).filter(m=>m.parada&&m.fora.visible)};
+ {const e=document.createElement('style');e.textContent='#d.pad>#bGiro{right:92px;bottom:0;width:64px;height:64px;display:none}body.namoto #d.pad>#bGiro{display:flex}';document.head.appendChild(e);const p=v=>e_=>{e_.preventDefault();e_.stopPropagation();K.c=v;bG.classList.toggle('on',v)};bG.onpointerdown=e_=>{try{bG.setPointerCapture(e_.pointerId)}catch(_){}p(true)(e_)};bG.onpointerup=bG.onpointercancel=bG.onlostpointercapture=p(false);for(const[ev,v]of[['keydown',true],['keyup',false]])addEventListener(ev,e_=>{if(!A.moto||/INPUT|TEXTAREA/.test((e_.target||{}).tagName||''))return;if(e_.code==='KeyG')K.c=v;if(e_.code==='KeyH')K.h=v;const d_=/^Digit([1-6])$/.exec(e_.code);if(d_)K.t=v?['cin','pe','mao','esq','sem','lad'][d_[1]-1]:''})}
+ const gE={n:0,corpo:null,f:V()};window.__motoApi={limite,empina:(n,c,e)=>{const m=prontas[n];if(m)empina(c.pivo,m,e);else c.pivo.rotation.x=-e},corta:()=>!!(A.moto&&corta),grau:()=>{const m=A.moto&&prontas[A.moto];if(!m)return null;gE.n=+A.moto;gE.corpo=m.corpo;gE.v=Math.abs(A.v);gE.f.set(Math.sin(A.h),0,Math.cos(A.h));gE.corta=corta;gE.chapa=chapa;gE.emp=emp;gE.erro=erroM;gE.estoura=estoura;estoura=0;return gE},bancoDe:n=>AJ[n-1].banco,todas:()=>prontas,vulto,janela,dirigindo:()=>A.moto&&prontas[A.moto]?{m:prontas[A.moto],c:AJ[A.moto-1],n:+A.moto}:null,sai,total:NOMES.length,copia:(n,cb)=>carrega(n,m=>{usos[n]=(usos[n]||0)+1;cb(m.copia(()=>{usos[n]=Math.max(0,usos[n]-1)}))}),estado:()=>{const m=A.moto&&prontas[A.moto];return m?{n:A.moto,fora:m.fora,deita:m.deita.rotation.z,pivo:m.pivo.rotation.x,ang:m.ang,roda:m.rodas[0].rotation.x,farol}:null},poeVaga:(n,x_,z_,h_)=>{if(VAGAS0[n-1]&&A.moto!==n)muda(n,x_,z_,h_,true)},vagas:()=>vaga.map((v,i)=>v&&[i+1,...v]).filter((v,i)=>v&&(v[1]!==VAGAS0[i][0]||v[2]!==VAGAS0[i][1])),carregadas:()=>Object.keys(prontas).map(Number),casas:VAGAS0,paradas:()=>Object.values(prontas).filter(m=>m.parada&&m.fora.visible)};
  window.__moto=()=>({atual,em:A.moto||0,x:+A.x.toFixed(2),z:+A.z.toFixed(2),v:+A.v.toFixed(2),mao:!!maoGrip})}
 // ===== favela: desenho do morro, ruas, casas, comercio, campinho, praca e mirante =====
 {const lote={},mats={};const noite_=[],PT=[];
@@ -4047,7 +4065,7 @@ body.foto .pad,body.menu .pad{display:none!important}body:has(#armario[style*="f
 #joy.on #pino,#d #mj.on #mp{background:radial-gradient(circle at 36% 28%,#ffe694,#ffcf33 60%,#e0a90f)}
 #d #mj{position:absolute;right:56px;bottom:92px;width:80px;height:80px}#d #mp{width:38px;height:38px;margin:-19px 0 0 -19px}
 .pad svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}.pad svg .c{fill:currentColor;stroke:none}#d #mp svg{width:20px;height:20px;stroke:#1a212e}
-#d #rot{left:50%;top:50%}#d #rot span{width:68px;height:30px;margin:-15px 0 0 -34px;border-radius:10px;font-size:12.5px;border:1px solid #ffffff40;background:rgba(12,15,22,.88)}#d #rot span.sel{background:#ffcf33;color:#171200;border-color:#fff}
+#d #rot{left:50%;top:50%}#d #rot span{width:68px;height:30px;margin:-15px 0 0 -34px;border-radius:10px;font-size:12.5px;border:1px solid #ffffff40;background:rgba(12,15,22,.88)}#d #rot.oito span{height:26px;margin-top:-13px;line-height:24px;width:62px;margin-left:-31px;font-size:11.5px;padding:0;letter-spacing:-.01em;white-space:nowrap}#d #rot.oito span:nth-child(5){width:78px;margin-left:-39px}#d.pad:has(#rot.oito span)>button{opacity:.35}#d #rot span.sel{background:#ffcf33;color:#171200;border-color:#fff}
 #d.pad>button{position:absolute;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;border:1.5px solid #ffffff66;background:rgba(12,16,24,.5);color:#fff;-webkit-tap-highlight-color:transparent;transition:transform .08s,background .15s}
 #d.pad>button i{font:700 11px/1 'Barlow Condensed',sans-serif;letter-spacing:.3px;opacity:.9}
 #d.pad>button:active{transform:scale(.93)}#d.pad>button.on{background:#ffcf33;color:#171200;border-color:#fff}
