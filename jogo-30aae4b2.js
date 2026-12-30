@@ -26,12 +26,15 @@ const CLIMA={ch:{value:0},mol:{value:0}};const LUZ={uCh:CLIMA.ch,uLA:{value:null
  T.ShaderChunk.shadowmap_pars_fragment=T.ShaderChunk.shadowmap_pars_fragment.replace(/(float getShadow\([\s\S]*?)return shadow;/,(a,b)=>b+'vec2 bS=smoothstep(vec2(.5),vec2(.44),abs(shadowCoord.xy-.5));return mix(1.,shadow,bS.x*bS.y);');
  T.ShaderChunk.lights_fragment_end=`
 #if defined( RE_Direct ) && NUM_DIR_LIGHTS > 0
-{float ss=somSol_*smoothstep(-.15,.35,dot(geometry.normal,directionalLights[0].direction)),es=mix(1.,.42+.58*ss,(1.-uNoite*.75)*(1.-uCh*.8));
+{float ss=somSol_*smoothstep(-.15,.35,dot(geometry.normal,directionalLights[0].direction)),es=mix(1.,.30+.70*ss,(1.-uNoite*.75)*(1.-uCh*.8))*(.58+.42*smoothstep(-.9,.25,(mat3(uVI)*geometry.normal).y));
+ #if defined( USE_SKINNING ) || defined( CONTORNO )
+ {vec3 nr=mat3(uVI)*geometry.normal;es=es*.55+.62*(.62+.38*nr.y)+.38*pow(clamp(dot(nr,normalize(vec3(-uSd.z,.55,uSd.x))),0.,1.),1.5);}
+ #endif
  #if defined( RE_IndirectDiffuse )
  irradiance*=es;iblIrradiance*=es;
  #endif
  #if defined( RE_IndirectSpecular )
- radiance*=.35+.65*es;
+ radiance*=.22+.78*es;
  #endif
 }
 #endif
@@ -72,7 +75,7 @@ const CLIMA={ch:{value:0},mol:{value:0}};const LUZ={uCh:CLIMA.ch,uLA:{value:null
 `+T.ShaderChunk.lights_fragment_end;
  // o ar entre a camera e o fundo: pega a cor do sol na direcao dele e fica mais denso perto do chao
  T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace(/(#ifdef USE_FOG)/,`#if defined( USE_FOG ) && defined( STANDARD )
-{vec3 rv=mat3(uVI)*(-vViewPosition);float ds=length(rv);rv/=ds;float so=pow(clamp(dot(rv,uSd)*.5+.5,0.,1.),5.),ba=exp(-max((uVI*vec4(-vViewPosition,1.)).y,0.)*.035),k=(1.-exp(-ds*.0042))*uBr*(.45+.55*ba);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,uSc,so*.75),clamp(k,0.,.6));}
+{vec3 rv=mat3(uVI)*(-vViewPosition);float ds=length(rv);rv/=ds;float so=pow(clamp(dot(rv,uSd)*.5+.5,0.,1.),5.),ba=exp(-max((uVI*vec4(-vViewPosition,1.)).y,0.)*.035),k=(1.-exp(-ds*.0042))*uBr*(.45+.55*ba);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,uSc,so*.75),clamp(k*smoothstep(5.,55.,ds),0.,.6));}
 #endif
 $1`);
  S.onBeforeRender=(r,s,c)=>LUZ.uVI.value.copy(c.matrixWorld)}
@@ -3968,7 +3971,7 @@ void main(){vec3 rd=vP-cameraPosition;float d0=length(rd);rd/=d0;float m=vH*.98,
   pBorra=passe('uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,u).rgb*.227;c+=(texture2D(t,u+d*1.385).rgb+texture2D(t,u-d*1.385).rgb)*.316;c+=(texture2D(t,u+d*3.23).rgb+texture2D(t,u-d*3.23).rgb)*.0703;gl_FragColor=vec4(c,1.);}',{t:tx(),d:v2()}),
   pRisco=passe('uniform sampler2D t;uniform float d;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-9;i<=9;i++){float x=float(i),k=exp(-abs(x)*.24);c+=max(texture2D(t,u+vec2(x*d,0.)).rgb-.10,0.)*k;w+=k;}gl_FragColor=vec4(c/w*2.2,1.);}',{t:tx(),d:{value:0}}),
   pRaio=passe('uniform sampler2D t;uniform vec2 s;uniform float a;void main(){vec2 d=(s-u)*.92/20.,p=u+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));vec3 c=vec3(0.);float w=1.;for(int i=0;i<20;i++){if(p.x>0.&&p.x<1.&&p.y>0.&&p.y<1.){vec3 q=texture2D(t,p).rgb;vec2 e=(p-s)*vec2(a,1.);c+=q*smoothstep(.62,.98,dot(q,vec3(.4,.45,.15)))*exp(-dot(e,e)*9.)*w;}w*=.95;p+=d;}gl_FragColor=vec4(c/20.,1.);}',{t:tx(),s:v2(),a:{value:1}}),
-  pFim=passe(`uniform sampler2D t,b1,b2,ri,ra;uniform vec2 px,s;uniform float vel,kb,kr,ks,lente,a,tp,nit,vin,sat;uniform vec3 cr,som,luz;
+  pFim=passe(`uniform sampler2D t,b1,b2,ri,ra;uniform vec2 px,s;uniform float vel,kb,kr,ks,lente,a,tp,nit,vin,sat,pe;uniform vec3 cr,som,luz;
 float cir(vec2 p,float r,float m){return smoothstep(r,r*m,length(p*vec2(a,1.)));}
 void main(){vec2 q=u-.5,dv=u-vec2(.5,.45);float r2=dot(q,q),b=smoothstep(.2,.65,length(dv));vec3 c;
  if(vel>.0005&&b>.01){c=vec3(0.);for(int i=0;i<7;i++)c+=texture2D(t,u-dv*vel*b*float(i)/6.).rgb;c/=7.;}
@@ -3982,11 +3985,13 @@ void main(){vec2 q=u-.5,dv=u-vec2(.5,.45);float r2=dot(q,q),b=smoothstep(.2,.65,
  if(lente>0.){float v=0.;for(int i=0;i<5;i++){float an=float(i)*1.2566;v+=smoothstep(.86,.97,dot(texture2D(t,clamp(s+vec2(cos(an)/a,sin(an))*.012,0.,1.)).rgb,vec3(.4,.45,.15)));}
   v*=.2*lente;if(v>.01){vec2 e=.5-s;vec3 f=vec3(1.,.72,.42)*cir(u-(s+e*.55),.045,.55)*.10+vec3(.45,.85,1.)*cir(u-(s+e*1.28),.085,.86)*.055+vec3(1.,.55,.75)*cir(u-(s+e*1.62),.035,.4)*.10+vec3(.6,1.,.75)*cir(u-(s+e*2.05),.14,.9)*.035;vec2 h=(u-s)*vec2(a,1.);f+=cr*exp(-abs(h.y)*150.)*exp(-abs(h.x)*2.4)*.30+cr*exp(-dot(h,h)*14.)*.16;c+=(1.-c)*f*v;}}
  // cor de cinema: sombra fria, luz quente, contraste em S
- float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);c=pow(max(c,0.),vec3(.93));c=mix(c,c*c*(3.-2.*c),.24);l=dot(c,vec3(.299,.587,.114));
- c+=som*(1.-smoothstep(0.,.55,l))*(.25+l*1.6)+luz*smoothstep(.35,1.,l)*(1.-l*.5);
+ float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sat);c=pow(max(c,0.),vec3(.90));c=mix(c,c*c*(3.-2.*c),.22);l=dot(c,vec3(.299,.587,.114));
+ // preto de pelicula: o escuro afunda numa curva, sem cortar o detalhe da roupa e do cabelo, e sem mudar a cor
+ {float n=l*l/(l+pe)*(1.+pe);c*=n/max(l,.0005);l=n;}
+ c+=som*(1.-smoothstep(0.,.55,l))*smoothstep(.015,.20,l)*(.25+l*1.6)+luz*smoothstep(.35,1.,l)*(1.-l*.5);
  c*=1.-vin*smoothstep(.10,.62,r2*1.35);
- c+=(fract(sin(dot(gl_FragCoord.xy+tp,vec2(12.9898,78.233)))*43758.5453)-.5)*.018;
- gl_FragColor=vec4(c,1.);}`,{t:tx(),b1:tx(),b2:tx(),ri:tx(),ra:tx(),px:v2(),s:v2(),vel:{value:0},kb:{value:1},kr:{value:0},ks:{value:0},lente:{value:0},a:{value:1},tp:{value:0},nit:{value:.35},vin:{value:.3},sat:{value:1.1},cr:{value:new T.Color()},som:{value:new V3()},luz:{value:new V3()}});
+ c+=(fract(sin(dot(gl_FragCoord.xy+tp,vec2(12.9898,78.233)))*43758.5453)-.5)*(.005+.016*smoothstep(.02,.35,l));
+ gl_FragColor=vec4(c,1.);}`,{t:tx(),b1:tx(),b2:tx(),ri:tx(),ra:tx(),px:v2(),s:v2(),vel:{value:0},kb:{value:1},kr:{value:0},ks:{value:0},lente:{value:0},a:{value:1},tp:{value:0},nit:{value:.35},vin:{value:.3},sat:{value:1.1},pe:{value:.07},cr:{value:new T.Color()},som:{value:new V3()},luz:{value:new V3()}});
  const tam=new V2(),zero=new V2(),sr=new V3(),dir=new V3();let cop=null,R4=[],R8=[],risco=null,raio=null,preto=null;
  const alvo=(w,h)=>new T.WebGLRenderTarget(Math.max(2,Math.ceil(w)),Math.max(2,Math.ceil(h)),{depthBuffer:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
  const cuida=()=>{R.getDrawingBufferSize(tam);if(cop&&cop.image.width===tam.x&&cop.image.height===tam.y)return;if(cop)for(const x of[cop,...R4,...R8,risco,raio])x.dispose();cop=new T.DataTexture(null,tam.x,tam.y,T.RGBFormat);cop.minFilter=cop.magFilter=T.LinearFilter;cop.generateMipmaps=false;cop.needsUpdate=true;R4=[0,1].map(()=>alvo(tam.x/4,tam.y/4));R8=[0,1].map(()=>alvo(tam.x/14,tam.y/14));risco=alvo(tam.x/8,tam.y/8);raio=alvo(tam.x/4,tam.y/4);if(!preto){preto=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1,T.RGBAFormat);preto.needsUpdate=true}};
@@ -4002,7 +4007,7 @@ void main(){vec2 q=u-.5,dv=u-vec2(.5,.45);float r2=dot(q,q),b=smoothstep(.2,.65,
   if(fr>.02){pRaio.uniforms.t.value=cop;pRaio.uniforms.s.value.set(sr.x*.5+.5,sr.y*.5+.5);pRaio.uniforms.a.value=tam.x/tam.y;faz(pRaio,raio)}
   F.t.value=cop;F.b1.value=R4[0].texture;F.b2.value=R8[0].texture;F.ri.value=ks>.01?risco.texture:preto;F.ra.value=fr>.02?raio.texture:preto;F.px.value.set(1/tam.x,1/tam.y);F.s.value.set(sr.x*.5+.5,sr.y*.5+.5);F.a.value=tam.x/tam.y;
   F.kr.value=fr>.02?fr*(.62+h*1.5):0;F.cr.value.setRGB(1,.86-h*.25,.66-h*.4);F.lente.value=vis&&m<1.02&&!fraca?Math.min(1,(1.02-m)/.12)*(1-ch):0;F.ks.value=ks;F.kb.value=tri(h,.50,.75,.80)*window.__shader.forca;
-  F.vel.value=Math.min(.04,Math.max(0,(window.__velFx||0)-3.5)*.006);F.nit.value=fraca?0:.38;F.vin.value=dentro?.12:.22;F.sat.value=tri(h,1.12,1.12,1.10)*(1-ch*.12);
+  F.vel.value=Math.min(.04,Math.max(0,(window.__velFx||0)-3.5)*.006);F.nit.value=fraca?0:.38;F.vin.value=dentro?.14:.27;F.pe.value=(dentro?.055:tri(h,.070,.062,.056))*(window.__shader.preto??1);F.sat.value=tri(h,1.05,1.07,1.05)*(1-ch*.12);
   F.som.value.set(tri(h,-.020,.012,-.012),tri(h,.004,-.012,.000),tri(h,.034,.045,.050));F.luz.value.set(tri(h,.040,.060,.036),tri(h,.018,.012,.010),tri(h,-.034,-.055,-.030));cont=(cont+7.13)%97;F.tp.value=cont;
   quad.material=pFim;R.setRenderTarget(null);R.autoClear=false;R.render(cena,orto);R.autoClear=a;R.shadowMap.autoUpdate=sh}
  const a0=window.__antesLuz;window.__antesLuz=dt=>{a0&&a0(dt);const h=CEU.hora,ch=CLIMA.ch.value,n=Math.max(0,Math.min(1,(h-.55)/.25)),f=(1-ch*.85);LUZ.uSd.value.copy(CEU.dirSol).normalize();
