@@ -2911,7 +2911,7 @@ const MAO3={"n": 8536, "i": "DwAQABEAEgATABQAFQAWABcAGABcAF0AXgBfAGAAYQB2AHcAeAB
  let miudos=null,vx_=1e9,vz_=1e9;
  window.__mundo=(dt,px,py,pz,vx,vz)=>{
   // detalhe pequeno (placa, galho, barra) so aparece de perto: aparelho agradece
-  if(!miudos){miudos=[];const c_=new T.Vector3();for(const o of S.children){if(!o.isMesh||o.isInstancedMesh)continue;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const q=g.boundingSphere;if(q.radius>4.5)continue;c_.copy(q.center).applyQuaternion(o.quaternion).add(o.position);if(c_.x>276&&c_.y>50)continue;miudos.push([o,c_.x,c_.z])}}
+  if(!miudos){miudos=[];const c_=new T.Vector3();for(const o of S.children){if(!o.isMesh||o.isInstancedMesh||!o.visible||o===bola)continue;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const q=g.boundingSphere;if(q.radius>4.5)continue;c_.copy(q.center).applyQuaternion(o.quaternion).add(o.position);if(c_.x>276&&c_.y>50)continue;miudos.push([o,c_.x,c_.z])}}
   if(Math.hypot(px-vx_,pz-vz_)>4){vx_=px;vz_=pz;for(const[o,x,z]of miudos)o.visible=Math.hypot(x-px,z-pz)<95}
   {const h_=CEU.hora,k=Math.max(0,Math.min(1,(h_-.45)/.35));if(Math.abs(k-antes_)>.004){antes_=k;for(const f of noite_)f(k)}}
   for(const[n,a,b,c,d]of LUGARES)if(!visitados.has(n)&&px>a&&px<b&&pz>c&&pz<d){visitados.add(n);pts+=200;aviso(n+'! +200')}
