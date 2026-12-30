@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pista de bike</title>
 <meta name="claude:search" content="Protótipo 3D de jogo de BMX em uma quadra com pista de skate. O jogador pedala, vira, pula e gira no ar para somar pontos. Funciona com botões de toque ou teclado.">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap" rel="stylesheet">
@@ -17,7 +17,16 @@ button{width:72px;height:72px;border-radius:50%;border:3px solid var(--papel);ba
 button.on{background:var(--sol);color:var(--tinta)}
 #joy{width:130px;height:130px;border-radius:50%;background:#14232e66;border:3px solid var(--papel);position:relative;touch-action:none}
 #pino{position:absolute;left:35px;top:35px;width:60px;height:60px;border-radius:50%;background:var(--sol);pointer-events:none}
-</style></head><body>
+</style><style>html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}input,textarea,select{-webkit-text-size-adjust:100%}</style>
+<script>
+(()=>{const cancel=e=>{if(e.cancelable)e.preventDefault()};for(const type of ['gesturestart','gesturechange','gestureend'])document.addEventListener(type,cancel,{capture:true,passive:false});
+document.addEventListener('touchmove',e=>{if(e.touches.length>1)cancel(e)},{capture:true,passive:false});
+let last=0;document.addEventListener('touchend',e=>{if(e.target!==document.body&&e.target!==document.documentElement&&e.target.tagName!=='CANVAS')return;const now=Date.now();if(now-last<300&&e.changedTouches.length===1)cancel(e);last=now},{capture:true,passive:false});
+document.addEventListener('dblclick',e=>{if(!e.target.closest||!e.target.closest('input,textarea,select,[contenteditable]'))cancel(e)},{capture:true,passive:false});
+document.addEventListener('wheel',e=>{if(e.ctrlKey||e.metaKey)cancel(e)},{capture:true,passive:false});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].includes(e.key))cancel(e)},{capture:true});
+})();
+</script></head><body>
 <div id="hud"><span id="pts">0 pontos</span><span id="vel">0 km/h</span></div>
 <div id="msg">Empurre o joystick</div>
 <button id="pos" style="position:fixed;left:14px;top:calc(env(safe-area-inset-top,0px) + 104px);width:auto;height:40px;border-radius:20px;padding:0 14px">Postura: auto</button>
@@ -63,4 +72,4 @@ body.foto #hud,body.foto .pad,body.foto #pos,body.foto #cam,body.foto #msg{displ
 <button data-m="t" style="width:154px;height:44px;border-radius:22px;font-size:18px">Mesa</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer onerror="__falhou()"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js" defer onerror="__falhou()"></script>
-<script defer onerror="__falhou()" src="jogo-43ba8054.js"></script></body></html>
+<script defer onerror="__falhou()" src="jogo-cb9fe3b7.js"></script></body></html>
