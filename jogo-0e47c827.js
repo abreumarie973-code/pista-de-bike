@@ -1591,9 +1591,9 @@ function criaSom(ctx){
  tick(s,dt,t){
   const b=!s.pe,v=Math.abs(s.v),rolando=b&&!s.ar&&s.queda<=0&&v>.15;
   // pneus: ronco grave + aspereza do asfalto
-  sobe(pneu,rolando?Math.min(.75,.06+v*.085):0,.05,t);pneu.f.frequency.setTargetAtTime(320+v*90,t,.08);
-  sobe(asfalto,rolando?Math.min(.36,v*v*.007):0,.05,t);
-  sobe(vento,Math.min(.12,Math.max(0,v-3)*.012),.2,t);
+  sobe(pneu,rolando?Math.min(.26,.03+v*.030):0,.05,t);pneu.f.frequency.setTargetAtTime(320+v*90,t,.08);
+  sobe(asfalto,rolando?Math.min(.10,v*v*.0022):0,.05,t);
+  sobe(vento,Math.min(.022,Math.max(0,v-5)*.0025),.2,t);
   sobe(grind,b&&s.grind?.1+Math.min(.12,v*.012):0,.03,t);grind.f.frequency.setTargetAtTime(2200+Math.sin(t*37)*350+v*60,t,.02);
   sobe(freio,b&&s.freio?.07:0,.04,t);freio.f.frequency.setTargetAtTime(2900+Math.sin(t*23)*200,t,.03);
   if(b&&s.queda<=0){
